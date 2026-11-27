@@ -161,6 +161,18 @@ done
 - **push 被并发二进制 delta 阻塞**：自己的 docs-only 提交可能因**其他会话已提交**的渲染产物无法 push（kgr 实测 delta 1258 文件 / 941 二进制，硬推必撞 HTTP 408）。处置：提交留本地、推迟 push、战报注明；禁 soft-reset/squash 他人工作。推前必跑 `git diff $REMOTE..HEAD --name-only | grep -E '\.(mp4|png|wav|flac|jpg|webp)$' | wc -l`。
 - **共享仓禁全仓 `git reset`**：撤销自己的误 add 只能按路径 `git reset -- <path>`；全仓 reset 会把其他会话已 stage 的工作一起撤掉（0919 险情，事后 status 核验未损）。多会话仓先 `git branch --show-current` 确认分支归属再动手——落在外人会话的 feature 分支上时只读不动。
 
+### Excising ONE skill from the farm into a standalone repo（farm 拆独立仓，2026-11-27 kais-html-movie 首例）
+
+Kai 令「应该单独 repo，像很多其他 skill 一样」指 farm 内某 skill 时（与 kais-rsi 更名先例不同：仓内容只剩一个 skill 走 rename；farm 里拔一个走本流程）：
+
+1. **前置**：`git status --short -- skills/<name>/` 查并行会话未提交增量——有则**随 mv 物理迁移零丢失**（mv 连工作区改动一起走），无需先替别人 commit
+2. 迁移：`mv farm/skills/<name> /data/workspace/<new-repo>` → 新仓 `git init -b master` + add -A + init commit（前置检查：体量/二进制/密钥扫描/入站引用 grep）
+3. farm 侧登记：`git add -A -- skills/<name>`（全 D 状态）+ 迁出 commit
+4. symlink 重挂：`ln -sfn /data/workspace/<new-repo> ~/.hermes/skills/<category>/<name>` + 发现链验证（realpath + SKILL.md 经 symlink 可读）
+5. README（收录分工表+git 纪律，kais-kmc-iteration 先例）+ SKILL.md 真源横幅 + version bump
+6. 远端：`gh repo create <name> --private --source=. --push`；push 撞网络时**直连/代理交替重试**（kais-html-movie 实录：直连拒收、代理 408/TLS 抖，第三次直连穿透；ls-remote 对拍 HEAD）
+7. 引用维护：kais-skills-repo 本 skill 五仓清单升级（双拷贝同步义务）+ farm 全库 grep 零残留验证
+
 ### Creating a NEW skill for an existing domain repo（compat-layer 模式，2026-09-02 首例）
 
 `skill_manage(action='create')` 永远落在 `~/.hermes/skills/` 成 REAL 目录——若该 skill 的知识域已有独立域仓（如迭代方法论 → kais-kmc-iteration），它出生即 wild（无 git 管理）。Kai 2026-09-02 纠偏（「看一下应该在哪个repo中管理这个原则」）。**规则：创建前先定真源归属仓，不要先建后迁。**
