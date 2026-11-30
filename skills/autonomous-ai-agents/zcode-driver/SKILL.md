@@ -476,3 +476,12 @@ grep -E "off-peak dispatch|off-peak-task.list" ~/.zcode/v2/logs/$(date +%Y-%m-%d
 # 4. 任务排队/执行状态
 sqlite3 ~/.zcode/v2/tasks-index.sqlite "SELECT off_peak_task_id, status, permission_mode, schedulable FROM off_peak_tasks ORDER BY created_at DESC;"
 ```
+
+## Web Remote（remote/v4 远程接管）日志判读
+
+Desktop App「远程接管」功能：生成 `https://zcode.z.ai/remote/v4?sid=...&hash=...` 链接，浏览器打开即实时操控本机 agent 会话。判读入口 `~/.zcode/v2/logs/<date>.log` 搜 `web-remote-control`：
+
+- **状态机**：`authenticating → waiting_terminal → paired`（`pairStatus:matched` = 配对成功）；随后 `attaching workspace bridge ... workspace=<dir>` 表示接管面已挂到该目录
+- **瞬时降级自愈签名**：`raw relay bridge degraded ... reasonCode=remote.rpcFrame.replayGraceExceeded` → 数十秒后新的 `attaching workspace bridge`（bridgeSessionId 换代）= 已自动恢复，无需干预
+- **安全**：URL 的 `hash` 参数即会话凭据本体，勿外传；链接随会话失效
+- 诊断「远程连不上」：先查日志有无 `paired`，无则链接已过期/被取消，重新从 App 生成
