@@ -271,6 +271,7 @@ CLI 正常但桌面端 coding plan 连不上 = **双通道拓扑问题**：CLI �
 
 > **⚠️ Token 预算看 projection，不看 config 声明**：`models.limit.context` 里的声明值（如 1048576）不是真实会话窗口——实测 glm-5.4 声明 1M，`--json` 的 `projection.contextWindow` 实报 **200000**。派长任务时按冒烟拿到的 projection 值做预算，勿按配置声明估。
 > **2026-11-23 切换**：default 模型改为 `glm-5.4`（Kai 指令；API 探针+E2E 冒烟通过，models 列表新增 glm-5.4 条目，旧条目保留为 fallback）。
+> **2026-11-30 切回**：Kai 指令 default 回 `glm-5.3-flash`（E2E 冒烟通过）；glm-5.4 保留在 models 列表可随时切。
 > **实测 contextWindow=200000**（--json projection 实报）：config models 里的 1M limit 只是声明，会话真实窗口以服务端返回为准——长任务 token 预算按 ~200K 规划。
 > **2026-08-27 切换**：default 模型从 `GLM-5.3` 改为 `glm-5.3-flash`（与 ~/.claude-glm CC profile 对齐）。模型名区分大小写，与 glm老司机 settings.json 的 `ANTHROPIC_DEFAULT_OPUS_MODEL=glm-5.3-flash` 同源同端点，已端到端实测（zcode -p 创建文件任务 EXIT=0）。`GLM-5.2`/`GLM-5.3` 保留为 fallback 条目。
 
