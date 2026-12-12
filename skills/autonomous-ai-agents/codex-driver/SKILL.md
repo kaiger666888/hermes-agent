@@ -1,7 +1,7 @@
 ---
 name: codex-driver
 description: "Codex 老司机：codex CLI+glm-5.3-flash 守卫派工，听召唤发车。"
-version: 1.1.0
+version: 1.2.0
 author: Hermes Agent
 license: MIT
 platforms: [linux]
@@ -15,7 +15,7 @@ metadata:
 
 **触发词：codex老司机, codex驱动, codex跑**
 
-**When to Use**：Kai 点名「codex老司机」跑开发任务时；或需要 Responses 协议生态工具链、轻量单文件改动、与 glm/zcode 老司机并行分兵时。复杂 GSD 工作流归 glm老司机，智谱原生生态归 zcode老司机。
+**When to Use**：**前端任务默认派 codex 老司机（1212 Kai 令）**——凡前端/页面/HTML/CSS/JS 交互类开发与排障，无需 Kai 点名即派本司机（operator 做工单+验收），实证：tweb 深链 RCA 两连捷（行号链完整+主动纠工单绝对化说法+修复方案 APPROVE 评审）。其余触发：Kai 点名「codex老司机」跑开发任务；或需要 Responses 协议生态工具链、轻量单文件改动、与 glm/zcode 老司机并行分兵时。复杂 GSD 工作流归 glm老司机，智谱原生生态归 zcode老司机。
 
 OpenAI Codex CLI（本机 0.139.0，nvm node v24.13.0）由 glm-5.3-flash 驱动，走智谱 **原生 Responses 协议**端点 `open.bigmodel.cn/api/v1`——无需 Responses→Chat 转换代理。2026-12-02 端到端定谳（探针 200 + codex exec agent 循环 + 守卫启动器 E2E DRIVER_EXIT_0）。
 
@@ -60,6 +60,8 @@ EOF
 
 长 prompt 写文件（驱动器固定发 `Read <prompt_file> and execute`，flash 自己会 cat）。多棒链式接力用**工件存在性**闸门（对称 zcode-driver：判工件在位不判 EXIT，rc=0 零工件=空转棒）；闸门每轮**顶置**——发车前先验，rc≠0 后也复验（429 断流棒可能已落盘工件，盲发下一轮会覆写好稿）。
 
+**只读调查/RCA 工单适配**：根因鉴定类派工在工单里写死「只读禁改码 + 引用必须 文件:行号 且出自 workdir 内快照 + 核不到写未验证」，并**把源码快照预置进 workdir**（上轮抓好的 tar/clone 解包放 workdir，司机零网络往返直接引证）；交付物固定单文件 REPORT.md，收车=工件闸。
+
 ## 切换模型流程（每次换模型照走）
 
 1. **端点探针先行**：`curl -sS https://open.bigmodel.cn/api/v1/responses -H "Authorization: Bearer $KEY" -d '{"model":"<名>","input":"回复ok","stream":false}'` — 200 才动手
@@ -79,7 +81,7 @@ EOF
 5. **CODEX_HOME 覆盖**：`~/.codex/config.toml` 顶层 model=gpt-5.5/qch1 中转。**不带 `--profile glm` 会静默用 gpt-5.5**（12-02 首跑实录）。检查 session 头的 model/provider 行即知有没有走对。
 6. **bubblewrap 沙箱**：headless 环境 Linux 沙箱要 userns，报 `needs access to create user namespaces` + 重连循环 → profile 用 `sandbox_mode = "danger-full-access"`（配 approval never；派工前确认 workdir 可信）。
 7. **stdin**：`codex exec` 在无 tty 时读 stdin 挂起——驱动器/后台调用必须 `</dev/null`。
-8. **上游拒绝特征**（86 改判 grep 串）：`Request rejected / 429 / usage limit / rate limit / quota / ERROR: Reconnecting / stream disconnected / unexpected status`。
+8. **上游拒绝特征**（86 改判 grep 串）：`Request rejected / 429 / usage limit / rate limit / quota / ERROR: Reconnecting / stream disconnected / unexpected status`。**86 改判对 codex_rc=0 也生效**——守卫 grep 的是整个日志，报告/工单内容里出现 429 等字样即命中（RCA 报告讨论 429 特征即实录）；退出码只作初筛，收车判定一律以工件闸为准（rc=86+工件完整=正常收车，勿自动续作覆写好稿）。
 9. **flash 无 reasoning 档**：models.json 里 `supported_reasoning_levels: []` 生效时 TUI 显示 effort: none；minimal 档仅是防继承保险，不影响。
 10. **⭐ 退避接力器工件闸顶置**：429 退避接力器每轮发车**前**先验工件（目标文件在+结构断言过=立即收车退出），rc=0/86 收车后**也**要复验——flash 会在 429 断流前已完成落盘（断流棒 rc=86 若不查工件，接力器会对已有好稿继续发车，下一轮把好稿覆写）。
 11. **429 配额窗昼夜节律**：晚高峰（~19-21 点）可持续 1h+ 全拒；日切/深夜窗（~0 点前后）常破。退避接力 180~240s×40 轮 ≈2~2.5h 覆盖，挂 terminal background+notify（禁手等禁降级）。中途 429 断流可发生在大量工作后（单棒 44K tokens 实录）——断流≠没干活，先验工件再定重发。
