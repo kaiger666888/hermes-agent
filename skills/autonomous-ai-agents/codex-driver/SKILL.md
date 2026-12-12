@@ -62,6 +62,8 @@ EOF
 
 **只读调查/RCA 工单适配**：根因鉴定类派工在工单里写死「只读禁改码 + 引用必须 文件:行号 且出自 workdir 内快照 + 核不到写未验证」，并**把源码快照预置进 workdir**（上轮抓好的 tar/clone 解包放 workdir，司机零网络往返直接引证）；交付物固定单文件 REPORT.md，收车=工件闸。
 
+**实施类工单适配**：改码工单交付物=git diff + IMPLEMENT.md（改动摘要+验收门逐条实测输出，尾行 RESULT: IMPLEMENT DONE/FAIL）；验收门写进工单（py_compile + node --check + 冒烟断言 + 禁改区清单）。**司机自报 DONE 必 operator 独立复测**：①冒烟真值自跑（司机输出会挑好话说）；②**前端工单必复核司机写的 DOM 选择器**——grep 进预置源码快照验证，复合类名 `.a.b` 要求两类名在同元素**共存**（classList.add('a','b') 实证），单类名各自存在≠复合选择器命中，司机凭空编选择器是前端工单最常见翻车点；③禁改区 diff 审（工单点名的 sort/核心状态机等禁碰）。
+
 ## 切换模型流程（每次换模型照走）
 
 1. **端点探针先行**：`curl -sS https://open.bigmodel.cn/api/v1/responses -H "Authorization: Bearer $KEY" -d '{"model":"<名>","input":"回复ok","stream":false}'` — 200 才动手
