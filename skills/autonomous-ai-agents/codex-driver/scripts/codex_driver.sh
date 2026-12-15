@@ -31,7 +31,8 @@ codex --profile glm exec --skip-git-repo-check -C "$WORKDIR" \
 RC=$?
 
 # 上游拒绝/断流特征（Responses 端点 429/限流/断流重试耗尽/配额窗）
-if grep -qE 'Request rejected|(^|[^0-9])429([^0-9]|$)|usage limit|rate limit|insufficient|quota|exceeded|ERROR: Reconnecting|stream disconnected|unexpected status' "$LOG"; then
+# 0915 根修同款(对齐 glm_driver.sh): 仅 rc!=0 才做日志特征定罪; rc=0 时日志内的合法提及(报告引用429文本/工单内容)不再误判 86
+if [ "$RC" -ne 0 ] && grep -qE 'Request rejected|(^|[^0-9])429([^0-9]|$)|usage limit|rate limit|insufficient|quota|exceeded|ERROR: Reconnecting|stream disconnected|unexpected status' "$LOG"; then
     echo "[GUARD] upstream-rejection pattern in log; codex_rc=$RC -> forced 86" >> "$LOG"
     RC=86
 fi

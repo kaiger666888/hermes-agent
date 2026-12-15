@@ -1,7 +1,7 @@
 ---
 name: codex-driver
 description: "Codex 老司机：codex CLI+glm-5.3-flash 守卫派工，听召唤发车。"
-version: 1.6.0
+version: 1.6.1
 author: Hermes Agent
 license: MIT
 platforms: [linux]
@@ -120,7 +120,7 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 5. **CODEX_HOME 覆盖**：`~/.codex/config.toml` 顶层 model=gpt-5.5/qch1 中转。**不带 `--profile glm` 会静默用 gpt-5.5**（12-02 首跑实录）。检查 session 头的 model/provider 行即知有没有走对。
 6. **bubblewrap 沙箱**：headless 环境 Linux 沙箱要 userns，报 `needs access to create user namespaces` + 重连循环 → profile 用 `sandbox_mode = "danger-full-access"`（配 approval never；派工前确认 workdir 可信）。
 7. **stdin**：`codex exec` 在无 tty 时读 stdin 挂起——驱动器/后台调用必须 `</dev/null`。
-8. **上游拒绝特征**（86 改判 grep 串）：`Request rejected / 429 / usage limit / rate limit / quota / ERROR: Reconnecting / stream disconnected / unexpected status`。**86 改判对 codex_rc=0 也生效**——守卫 grep 的是整个日志，报告/工单内容里出现 429 等字样即命中（RCA 报告讨论 429 特征即实录）；退出码只作初筛，收车判定一律以工件闸为准（rc=86+工件完整=正常收车，勿自动续作覆写好稿）。
+8. **上游拒绝特征**（86 改判 grep 串）：`Request rejected / 429 / usage limit / rate limit / quota / ERROR: Reconnecting / stream disconnected / unexpected status`。**0916 根修已落守卫本体**（对齐 glm_driver.sh 0915 同款）：仅 rc≠0 才做日志特征定罪——rc=0 时日志内的合法提及（工单内容/报告引用 429 文本）不再误判 86；离线三例自测（rc=0+429文本→0 / rc=0干净→0 / rc=1+429→86）全过。退出码仍只作初筛，收车判定一律以工件闸为准（历史 rc=86+工件完整=正常收车条款对存量日志继续有效，勿自动续作覆写好稿）。
 9. **flash 无 reasoning 档**：models.json 里 `supported_reasoning_levels: []` 生效时 TUI 显示 effort: none；minimal 档仅是防继承保险，不影响。
 10. **⭐ 退避接力器工件闸顶置**：429 退避接力器每轮发车**前**先验工件（目标文件在+结构断言过=立即收车退出），rc=0/86 收车后**也**要复验——flash 会在 429 断流前已完成落盘（断流棒 rc=86 若不查工件，接力器会对已有好稿继续发车，下一轮把好稿覆写）。
 11. **429 配额窗昼夜节律**：晚高峰（~19-21 点）可持续 1h+ 全拒；日切/深夜窗（~0 点前后）常破。退避接力 180~240s×40 轮 ≈2~2.5h 覆盖，挂 terminal background+notify（禁手等禁降级）。中途 429 断流可发生在大量工作后（单棒 44K tokens 实录）——断流≠没干活，先验工件再定重发。
@@ -129,6 +129,8 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 14. **模型枚举真值**：`codex debug models`（或 app-server `model/list`）——逐模型可见性/强度档/窗口以实时输出为准，目录残留≠可用（退役模型仍可能留在 `review_model` 位且不报错、不升档）。
 
 ## 切换历史
+
+- 1216：kais-fleet 批（astra profile 终审档首战）假 86 根修——codex_driver.sh 落 glm 同款（rc=0 不再按日志特征改判 86），三例离线自测过；runtime/skill/scripts 与仓侧三拷贝同步。astra 派生守卫配方（sed --profile final + 显式沙箱/审批双覆写）实战验证：92K tokens 单棒完役 34/34。
 
 - 2026-12-02晚：升级 0.139.0 → **0.177.4**（npm -g）。profile 六字段（model/provider/approval/sandbox/effort/summaries）全兼容，守卫驱动器 E2E DRIVER_EXIT_0。新版对主 config 的 legacy 键（disable_response_storage/network_access/windows_wsl_setup_acknowledged）报 ignored 告警，已清除。
 - 2026-12-02：建链定谳。glm-5.3-flash via `/api/v1` Responses，E2E（文件创建 agent 循环）+ 守卫驱动器双绿。context_window 实配 262144（探针未压上限，长任务按 ~200K 预算）。
