@@ -1,7 +1,7 @@
 ---
 name: codex-driver
 description: "Codex 老司机：codex CLI+glm-5.3-flash 守卫派工，听召唤发车。"
-version: 1.4.0
+version: 1.5.0
 author: Hermes Agent
 license: MIT
 platforms: [linux]
@@ -43,7 +43,7 @@ config.toml 关键字段：`base_url="https://open.bigmodel.cn/api/v1"` + `wire_
 
 API key 单一真源 = `~/.hermes/config.yaml` 的 zhipu key（与其他 GLM 老司机同源）。
 
-多模型任务级路由（不同任务→不同模型/强度）的四层机制与 GLM 适配见 `references/model-routing.md`。
+多模型任务级路由（不同任务→不同模型/强度）的四层机制、GLM 适配与**四档质量保持调度表**见 `references/model-routing.md`。核心约束：子代理继承父会话 provider——跨端点调度唯一正道=独立进程双通道（按任务档位选 `--profile`）。
 
 ## 快速启动（Kai 说「codex老司机 跑X」时）
 
@@ -124,6 +124,8 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 10. **⭐ 退避接力器工件闸顶置**：429 退避接力器每轮发车**前**先验工件（目标文件在+结构断言过=立即收车退出），rc=0/86 收车后**也**要复验——flash 会在 429 断流前已完成落盘（断流棒 rc=86 若不查工件，接力器会对已有好稿继续发车，下一轮把好稿覆写）。
 11. **429 配额窗昼夜节律**：晚高峰（~19-21 点）可持续 1h+ 全拒；日切/深夜窗（~0 点前后）常破。退避接力 180~240s×40 轮 ≈2~2.5h 覆盖，挂 terminal background+notify（禁手等禁降级）。中途 429 断流可发生在大量工作后（单棒 44K tokens 实录）——断流≠没干活，先验工件再定重发。
 12. **杀接力器按 PID 精确清**：停车先 `ps aux` 全清单认出接力壳/守卫/codex 三层各自 PID 逐个 kill（kill 壳不带子进程，残留 codex 会继续写工件），杀完 ps 复查清零。
+13. **⭐ headless 发车必须显式钉死沙箱+审批**：裸默认通道（无 `--profile`）不带 glm profile 那两个覆写——Linux 沙箱初始化失败 + exec 模式无审批通道 → 读写全拒、零工件、EXIT_0 假成功。任何通道发车一律显式 `-c sandbox_mode="danger-full-access" -c approval_policy="never"`（或用已含覆写的 profile）。假成功识别三联：EXIT=0 + 回复是「could not read/attach/paste」类求助 + 工件零落盘。
+14. **模型枚举真值**：`codex debug models`（或 app-server `model/list`）——逐模型可见性/强度档/窗口以实时输出为准，目录残留≠可用（退役模型仍可能留在 `review_model` 位且不报错、不升档）。
 
 ## 切换历史
 
@@ -133,4 +135,5 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 - 2026-12-02 实战批（EP06 story/视觉）：429 晚高峰长窗 + 日切破窗节律定谳；接力器工件闸顶置律；自报模型名不可信（会话头为准）。
 - 1212 前端实施首战（看板工单3/4）：单棒完役（改码+验收门实测+IMPLEMENT.md）；工单含路线条件分支（预判先行实施+并行独立复核）跑通；operator 复测逮出的全是 operator 侧流程坑（先测后部署/grep 语境误捕），司机实现零缺陷——复测断言自身也要自检。
 - 2026-12-15：桌面端安装 + systemd 常驻托管落地（流程与坑已升格至「Linux 桌面端」节；glm profile 桌面可用性待登录实测）。
-- 账号通道 headless 裸调用坑（1215，38K token 学费）：默认通道（无 --profile）不带沙箱/审批覆写，headless 下 bwrap 起不来+exec 无审批通道→读写全拒零产出假成功（EXIT_0）。账号通道发车必须显式 `-c sandbox_mode="danger-full-access" -c approval_policy="never"`。假成功识别：EXIT_0+回复含"could not read/attach"类求助+零工件。另：模型枚举真值=`codex debug models`/`model/list`（9 可见+4 hide，gpt-5.5 已退役仍在 config 里的 review_model 位）。
+- 2026-12-15：astra/max 深调批——多模型路由重大修正（子代理继承父 provider，跨端点须独立进程）+ 四档质量保持调度表落地 model-routing.md；headless 沙箱覆写坑升格 Pitfall 13、模型枚举真值法升格 Pitfall 14。
+- 模型池拍板（1215 Kai 令）：GLM 位默认 `glm-5.3-flash + max`（glm.config.toml 已改 max，智谱 Responses 口实跑 FLASHMAX_OK 验证过）；**glm-5.3/glm-5.4 出池不用**；**gpt luna 系（gpt-6-luna/gpt-5.6-luna）出池**。账号通道主力=gpt-6.2-sol（日常）/gpt-6.3-astra（架构+终审，review_model 已从退役 gpt-5.5 换 astra）。GLM 档位律：任务提到「能用到glm的地方」即 flash+max，禁再落回 minimal。
