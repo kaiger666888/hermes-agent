@@ -1,7 +1,7 @@
 ---
 name: codex-driver
 description: "Codex 老司机：codex CLI+glm-5.3-flash 守卫派工，听召唤发车。"
-version: 1.3.0
+version: 1.4.0
 author: Hermes Agent
 license: MIT
 platforms: [linux]
@@ -87,6 +87,29 @@ EOF
 4. 新版会对主 config 里的 legacy 键报 ignored 告警——不阻断运行，按告警清单清键消噪音
 5. 同步本 SKILL.md 切换历史；驱动器若因 CLI 面变化需改，三拷贝同步（`~/.hermes/scripts/` + skill `scripts/` + 仓）
 
+## Linux 桌面端（ChatGPT desktop app，Codex 视图）
+
+形态：Codex 桌面体验已并入 ChatGPT desktop app（无独立 Codex 桌面客户端）；Linux 为 preview，仅支持 Ubuntu 24.04/26.04 LTS、Debian 13、Fedora 43/44、Arch（x64/ARM64）。已知缺位：Computer Use 未上线；原生 Wayland 实验性（默认走 XWayland，显式 `chatgpt --ozone-platform=wayland` 才启用）。
+
+安装（Ubuntu/Debian x64）：
+
+```bash
+aria2c -x8 -s8 https://persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb  # ~530MB
+sudo apt install -y ./chatgpt_amd64.deb   # 包名 chatgpt；命令 /usr/bin/chatgpt；菜单项 chatgpt.desktop
+```
+
+常驻托管（走 systemd user 单元，禁用 Hermes terminal background 盯日志）：
+
+```bash
+systemd-run --user --unit=app-chatgpt /usr/bin/chatgpt   # DISPLAY/XAUTHORITY 由 user manager 环境自带
+systemctl --user is-active app-chatgpt                    # 查活；xdotool search --name '^ChatGPT$' 验窗口
+```
+
+- **配置面与 CLI 共享**：桌面端 user-data-dir=`~/.config/Codex`，内嵌 app-server 以 `~/.codex` 为配置根——CLI 侧 `glm.config.toml`/`models.json` 原则上同面；**桌面 UI 内 glm profile 可用性待 ChatGPT 账号登录后实测**（模型选择器找 ZAI/glm 条目）。
+- **登录墙**：未登录期间 remote-control 等后台功能循环报 `Sign in to ChatGPT to check remote control authorization` 属预期噪音，登录即消。
+- **单实例锁**：第二个实例把启动转交现实例后自退——`systemd-run` 显 `inactive` ≠ 失败；迁移到 systemd 托管的正确序 = 先杀现有实例，再 systemd-run。
+- **日志判读**：`errorCode=null`/`connectionError=null` 是字段名带空值 ≠ 错误，grep 哨兵按字段名误报时先读值再定性；`on_device_model ... Error loading backend` 是 Electron-on-Linux 通病，与 Codex 功能无关。Electron 应用常规日志含大量含 error 字样的结构化行——长驻进程禁用 Hermes terminal(background) 的 error 哨兵跟踪，改 systemd 单元托管。
+
 ## Pitfalls（12-02 定谳）
 
 1. **⭐ reasoning_effort 继承挂死**：profile 不写 `model_reasoning_effort` 会继承主 config 顶层的 `xhigh`（gpt-5.5 的设定）→ flash 被迫超高推理档，简单任务也长考到 timeout（12-02 实录：RC=124，10 分钟零产出零报错）。profile 必须显式 `model_reasoning_effort = "minimal"`。**挂死特征：会话头打印 `reasoning effort: xhigh`**。
@@ -109,5 +132,5 @@ EOF
 - 2026-12-03：EP 产线首战（kais-mind-model EP06 story→视觉两批）实录：①**429 退避接力是常态**——晚间高峰（19-24点）flash 持续拒，接力器 240s 退避×40 轮覆盖至日切后破窗（轮 9 完成交付）；接力器工件闸的产物名**必须先对齐司机实际命名**（工单写 ah_v1_H0.mp4 司机交 ah_v1_H0_hook.mp4 → 闸门假 0 误停，rc=0 零「工件」≠空转）。②**flash 自报模型名是噪声**——「只回复模型名」探针 flash 自报 GPT-5，以 session 头 `model: glm-5.3-flash / provider: ZAI` 为准（身份双确认律的判据修正）。③EP 产线工单适配：纪律真源按集拷贝进 `episodes/<ep>/orders/ref_*.md` 用仓内路径引用（司机读不到 skill 目录）；voice 四律前置进 story 工单首轮（EP05 返工教训）；窗长合同=TTS 实测 timeline 真值禁照抄 story dur。④司机诚实申报形态：工单约束自相矛盾时 codex 按「只改列出点」正确停车申报 RESULT=FAIL（合规非故障，operator 补列漏项后收口）。
 - 2026-12-02 实战批（EP06 story/视觉）：429 晚高峰长窗 + 日切破窗节律定谳；接力器工件闸顶置律；自报模型名不可信（会话头为准）。
 - 1212 前端实施首战（看板工单3/4）：单棒完役（改码+验收门实测+IMPLEMENT.md）；工单含路线条件分支（预判先行实施+并行独立复核）跑通；operator 复测逮出的全是 operator 侧流程坑（先测后部署/grep 语境误捕），司机实现零缺陷——复测断言自身也要自检。
-- 2026-12-15：Linux 桌面端装上（ChatGPT desktop app preview，Codex 视图）。.deb=v26.1212.32238 官方直链 persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb，Ubuntu24.04 x64 X11 启动验证过（窗口 ChatGPT + zygote 健康，user-data-dir=~/.config/Codex）。未验：桌面 UI 内 glm profile 可用性（需 ChatGPT 账号登录后实测）。登录/Computer Use 限制见 learn.chatgpt.com/docs/linux/linux-app。
-- 桌面端运维两则（1215）：①应用有单实例锁——第二个实例把启动转交现实例后自退（systemd-run 显 inactive 是正常现象），迁移 systemd 托管的正确序=先杀现有实例再 systemd-run；②常驻托管=`systemd-run --user --unit=app-chatgpt /usr/bin/chatgpt`（DISPLAY/XAUTHORITY 从 systemctl --user show-environment 提取，systemd user manager 自带）；Hermes terminal(background) 跟踪 Electron 常规日志会高频误报 error 哨兵（errorCode=null 字段名匹配），禁用作长驻方案。
+- 2026-12-15：桌面端安装 + systemd 常驻托管落地（流程与坑已升格至「Linux 桌面端」节；glm profile 桌面可用性待登录实测）。
+- 账号通道 headless 裸调用坑（1215，38K token 学费）：默认通道（无 --profile）不带沙箱/审批覆写，headless 下 bwrap 起不来+exec 无审批通道→读写全拒零产出假成功（EXIT_0）。账号通道发车必须显式 `-c sandbox_mode="danger-full-access" -c approval_policy="never"`。假成功识别：EXIT_0+回复含"could not read/attach"类求助+零工件。另：模型枚举真值=`codex debug models`/`model/list`（9 可见+4 hide，gpt-5.5 已退役仍在 config 里的 review_model 位）。
