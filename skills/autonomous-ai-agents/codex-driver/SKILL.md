@@ -1,14 +1,14 @@
 ---
 name: codex-driver
 description: "Codex 老司机：codex CLI+glm-5.3-flash 守卫派工，听召唤发车。"
-version: 1.5.0
+version: 1.6.0
 author: Hermes Agent
 license: MIT
 platforms: [linux]
 metadata:
   hermes:
     tags: [Coding-Agent, Delegation, Codex, GLM, BigModel]
-    related_skills: [glm-driver-dispatch, autonomous-ai-agents/zcode-driver, openclaw-core/gsd-claude-code]
+    related_skills: [glm-driver-dispatch, autonomous-ai-agents/zcode-driver, openclaw-core/gsd-claude-code, chatgpt-codex-client-ops]
 ---
 
 # Codex 老司机
@@ -39,7 +39,7 @@ OpenAI Codex CLI（本机 0.177.4，nvm node v24.13.0）由 glm-5.3-flash 驱动
 
 > **⚠️ 双拷贝同步义务**：本 skill 属 bundled 类别——runtime（`~/.hermes/skills/autonomous-ai-agents/codex-driver/`）与真源仓（`/data/workspace/hermes-agent/skills/autonomous-ai-agents/codex-driver/`）是两份独立文件。改任一侧后必须 cp 回另一侧 + 仓侧 commit+push（remote `fork`，分支 `main`），防漂移（对称 zcode-driver 同款条款）。
 
-config.toml 关键字段：`base_url="https://open.bigmodel.cn/api/v1"` + `wire_api="responses"` + `experimental_bearer_token`；`model_context_window=262144`、`model_reasoning_effort="minimal"`、`approval_policy="never"`、`sandbox_mode="danger-full-access"`。
+config.toml 关键字段：`base_url="https://open.bigmodel.cn/api/v1"` + `wire_api="responses"` + `experimental_bearer_token`；`model_context_window=262144`、`model_reasoning_effort="max"`（现役档；防继承挂死的本质=档位必须显式写进 profile，省略即继承顶层）、`approval_policy="never"`、`sandbox_mode="danger-full-access"`。
 
 API key 单一真源 = `~/.hermes/config.yaml` 的 zhipu key（与其他 GLM 老司机同源）。
 
@@ -60,7 +60,7 @@ EOF
 # 3. 完成通知后：tail log 看 DRIVER_EXIT_N + 最终回复 + tokens used；git diff / 工件断言验收
 ```
 
-长 prompt 写文件（驱动器固定发 `Read <prompt_file> and execute`，flash 自己会 cat）。多棒链式接力用**工件存在性**闸门（对称 zcode-driver：判工件在位不判 EXIT，rc=0 零工件=空转棒）；闸门每轮**顶置**——发车前先验，rc≠0 后也复验（429 断流棒可能已落盘工件，盲发下一轮会覆写好稿）。
+长 prompt 写文件（驱动器固定发 `Read <prompt_file> and execute`，flash 自己会 cat）。多棒链式接力用**工件存在性**闸门（对称 zcode-driver：判工件在位不判 EXIT，rc=0 零工件=空转棒）；闸门每轮**顶置**——发车前先验，rc≠0 后也复验（429 断流棒可能已落盘工件，盲发下一轮会覆写好稿）。断流/中断棒后**续作工单只含缺口交付物**：先盘点上一棒已落地并验收的工件，工单写明「续作，X 已完成验收，只做 Y」——整单重发会把已完成交付物的成本再烧一遍。
 
 **只读调查/RCA 工单适配**：根因鉴定类派工在工单里写死「只读禁改码 + 引用必须 文件:行号 且出自 workdir 内快照 + 核不到写未验证」，并**把源码快照预置进 workdir**（上轮抓好的 tar/clone 解包放 workdir，司机零网络往返直接引证）；交付物固定单文件 REPORT.md，收车=工件闸。
 
@@ -107,12 +107,13 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 
 - **配置面与 CLI 共享**：桌面端 user-data-dir=`~/.config/Codex`，内嵌 app-server 以 `~/.codex` 为配置根——CLI 侧 `glm.config.toml`/`models.json` 原则上同面；**桌面 UI 内 glm profile 可用性待 ChatGPT 账号登录后实测**（模型选择器找 ZAI/glm 条目）。
 - **登录墙**：未登录期间 remote-control 等后台功能循环报 `Sign in to ChatGPT to check remote control authorization` 属预期噪音，登录即消。
+- **登录/切账号/供应商审计**归 `chatgpt-codex-client-ops` skill（登录态判定、设备码流程、App 重启与 splash 排障配方在其正文）；本 skill 只管 CLI 派工与桌面进程托管。
 - **单实例锁**：第二个实例把启动转交现实例后自退——`systemd-run` 显 `inactive` ≠ 失败；迁移到 systemd 托管的正确序 = 先杀现有实例，再 systemd-run。
 - **日志判读**：`errorCode=null`/`connectionError=null` 是字段名带空值 ≠ 错误，grep 哨兵按字段名误报时先读值再定性；`on_device_model ... Error loading backend` 是 Electron-on-Linux 通病，与 Codex 功能无关。Electron 应用常规日志含大量含 error 字样的结构化行——长驻进程禁用 Hermes terminal(background) 的 error 哨兵跟踪，改 systemd 单元托管。
 
 ## Pitfalls（12-02 定谳）
 
-1. **⭐ reasoning_effort 继承挂死**：profile 不写 `model_reasoning_effort` 会继承主 config 顶层的 `xhigh`（gpt-5.5 的设定）→ flash 被迫超高推理档，简单任务也长考到 timeout（12-02 实录：RC=124，10 分钟零产出零报错）。profile 必须显式 `model_reasoning_effort = "minimal"`。**挂死特征：会话头打印 `reasoning effort: xhigh`**。
+1. **⭐ reasoning_effort 继承挂死**：profile 不写 `model_reasoning_effort` 会继承主 config 顶层的 `xhigh`（gpt-5.5 的设定）→ flash 被迫超高推理档，简单任务也长考到 timeout（12-02 实录：RC=124，10 分钟零产出零报错）。profile 必须显式写 effort 档（现役 max）——省略才致命，写哪档是选型问题。**挂死特征：会话头打印 `reasoning effort: xhigh`**。
 2. **Responses-only**：codex ≥0.134 删除 wire_api="chat"，配置直接报错；智谱 chat 口（`/api/v1/chat/completions`）对 flash 返 403 model_access_denied——**只有 `/api/v1/responses` 原生吃 flash**（200 实测）。网上旧教程的代理转换方案（codex-glm-proxy 等）对本代际已无必要。
 3. **profile 语义**：0.139 要求独立 `<profile>.config.toml`；主 config 内 `[profiles.x]` legacy 表 = 启动即报错。
 4. **PATH**：codex 只在 `~/.nvm/versions/node/v24.13.0/bin/`，默认 PATH 无——驱动器已内置导出。
@@ -137,3 +138,10 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 - 2026-12-15：桌面端安装 + systemd 常驻托管落地（流程与坑已升格至「Linux 桌面端」节；glm profile 桌面可用性待登录实测）。
 - 2026-12-15：astra/max 深调批——多模型路由重大修正（子代理继承父 provider，跨端点须独立进程）+ 四档质量保持调度表落地 model-routing.md；headless 沙箱覆写坑升格 Pitfall 13、模型枚举真值法升格 Pitfall 14。
 - 模型池拍板（1215 Kai 令）：GLM 位默认 `glm-5.3-flash + max`（glm.config.toml 已改 max，智谱 Responses 口实跑 FLASHMAX_OK 验证过）；**glm-5.3/glm-5.4 出池不用**；**gpt luna 系（gpt-6-luna/gpt-5.6-luna）出池**。账号通道主力=gpt-6.2-sol（日常）/gpt-6.3-astra（架构+终审，review_model 已从退役 gpt-5.5 换 astra）。GLM 档位律：任务提到「能用到glm的地方」即 flash+max，禁再落回 minimal。
+- 1215晚：codex 内部角色表落地（roles/ 三角色 + light/final profile + [agents] 注册块追加，read-only 探针双绿；禁改条款 diff 审过）——部署形态与现役池已固化进 `references/model-routing.md`。多交付物工单撞 429 断流时按续作棒模式拆单续派（见快速启动节）。
+
+## 研发 loop 接力器与角色表（1215 落地）
+
+- **接力器** `~/.hermes/scripts/codex_loop.sh <loop.md> [--dry-run]`：五相串行（调研=light/max/只读 → 设计=final/astra-xhigh/可写 → 实现=默认/low → 测试修复=默认/medium → 终审=final/只读失败停机）。loop.md 契约=恰好 5 条 `EXPECTED:<文件名>`（冒号后紧贴文件名，带空格不识别）；工件闸=EXIT=0 且 ls 判在位；升档链重试限 2；429/limit/rejected 日志特征=停机保留现场非零退出，禁降档。
+- **角色表** `~/.codex/roles/{glm-scan,oai-scan,oai-check}.toml` + `[agents]` 注册块（config.toml 末尾追加）+ `light.config.toml`（ZAI/flash/max/只读）+ `final.config.toml`（openai/astra/xhigh/只读）。角色文件切不了 provider（继承律）——glm-scan 仅限 ZAI 池父会话 fan-out。
+- **假 86 裁语（重要）**：codex 日志含 429 重试穿透成功时，codex_driver.sh 会把 rc=0 改判 86——**EXIT_86 ≠ 失败**，验收裁语=工件断言（交付物全在位+自检输出真）即真完成，按工件闸放行；零工件才立 429 接力。与 zcode-driver「rc=0 且工件断言」同律。
