@@ -62,7 +62,7 @@ EOF
 
 **只读调查/RCA 工单适配**：根因鉴定类派工在工单里写死「只读禁改码 + 引用必须 文件:行号 且出自 workdir 内快照 + 核不到写未验证」，并**把源码快照预置进 workdir**（上轮抓好的 tar/clone 解包放 workdir，司机零网络往返直接引证）；交付物固定单文件 REPORT.md，收车=工件闸。
 
-**实施类工单适配**：改码工单交付物=git diff + IMPLEMENT.md（改动摘要+验收门逐条实测输出，尾行 RESULT: IMPLEMENT DONE/FAIL）；验收门写进工单（py_compile + node --check + 冒烟断言 + 禁改区清单）。**司机自报 DONE 必 operator 独立复测**：①冒烟真值自跑（司机输出会挑好话说）；②**前端工单必复核司机写的 DOM 选择器**——grep 进预置源码快照验证，复合类名 `.a.b` 要求两类名在同元素**共存**（classList.add('a','b') 实证），单类名各自存在≠复合选择器命中，司机凭空编选择器是前端工单最常见翻车点；③禁改区 diff 审（工单点名的 sort/核心状态机等禁碰）。
+**实施类工单适配**：改码工单交付物=git diff + IMPLEMENT.md（改动摘要+验收门逐条实测输出，尾行 RESULT: IMPLEMENT DONE/FAIL）；验收门写进工单（py_compile + node --check + 冒烟断言 + 禁改区清单）。**司机自报 DONE 必 operator 独立复测**：①冒烟真值自跑（司机输出会挑好话说）；②**前端工单必复核司机写的 DOM 选择器**——grep 进预置源码快照验证，复合类名 `.a.b` 要求两类名在同元素**共存**（classList.add('a','b') 实证），单类名各自存在≠复合选择器命中，司机凭空编选择器是前端工单最常见翻车点；③禁改区 diff 审（工单点名的 sort/核心状态机等禁碰）；④复测断言自身先自检——线上 DOM 门必须在 cp+restart 之后跑（先测后部署=测旧版出假缺项），grep 禁词/残留类断言先看命中行语境再定回炉（文档「引用旧样本作示例」的行会被误捕）。工单可含路线条件分支：预判主因证据充分时 operator 先行实施修复+并行派独立复核工单（只读定谳+修复评审），双路收敛=实施不空等定谳。
 
 ## 切换模型流程（每次换模型照走）
 
@@ -91,6 +91,8 @@ EOF
 
 ## 切换历史
 
+- 2026-12-02晚：升级 0.139.0 → **0.177.4**（npm -g）。profile 六字段（model/provider/approval/sandbox/effort/summaries）全兼容，守卫驱动器 E2E DRIVER_EXIT_0。新版对主 config 的 legacy 键（disable_response_storage/network_access/windows_wsl_setup_acknowledged）报 ignored 告警，已清除。
 - 2026-12-02：建链定谳。glm-5.3-flash via `/api/v1` Responses，E2E（文件创建 agent 循环）+ 守卫驱动器双绿。context_window 实配 262144（探针未压上限，长任务按 ~200K 预算）。
 - 2026-12-03：EP 产线首战（kais-mind-model EP06 story→视觉两批）实录：①**429 退避接力是常态**——晚间高峰（19-24点）flash 持续拒，接力器 240s 退避×40 轮覆盖至日切后破窗（轮 9 完成交付）；接力器工件闸的产物名**必须先对齐司机实际命名**（工单写 ah_v1_H0.mp4 司机交 ah_v1_H0_hook.mp4 → 闸门假 0 误停，rc=0 零「工件」≠空转）。②**flash 自报模型名是噪声**——「只回复模型名」探针 flash 自报 GPT-5，以 session 头 `model: glm-5.3-flash / provider: ZAI` 为准（身份双确认律的判据修正）。③EP 产线工单适配：纪律真源按集拷贝进 `episodes/<ep>/orders/ref_*.md` 用仓内路径引用（司机读不到 skill 目录）；voice 四律前置进 story 工单首轮（EP05 返工教训）；窗长合同=TTS 实测 timeline 真值禁照抄 story dur。④司机诚实申报形态：工单约束自相矛盾时 codex 按「只改列出点」正确停车申报 RESULT=FAIL（合规非故障，operator 补列漏项后收口）。
 - 2026-12-02 实战批（EP06 story/视觉）：429 晚高峰长窗 + 日切破窗节律定谳；接力器工件闸顶置律；自报模型名不可信（会话头为准）。
+- 1212 前端实施首战（看板工单3/4）：单棒完役（改码+验收门实测+IMPLEMENT.md）；工单含路线条件分支（预判先行实施+并行独立复核）跑通；operator 复测逮出的全是 operator 侧流程坑（先测后部署/grep 语境误捕），司机实现零缺陷——复测断言自身也要自检。
