@@ -110,3 +110,4 @@ EOF
 - 2026-12-02 实战批（EP06 story/视觉）：429 晚高峰长窗 + 日切破窗节律定谳；接力器工件闸顶置律；自报模型名不可信（会话头为准）。
 - 1212 前端实施首战（看板工单3/4）：单棒完役（改码+验收门实测+IMPLEMENT.md）；工单含路线条件分支（预判先行实施+并行独立复核）跑通；operator 复测逮出的全是 operator 侧流程坑（先测后部署/grep 语境误捕），司机实现零缺陷——复测断言自身也要自检。
 - 2026-12-15：Linux 桌面端装上（ChatGPT desktop app preview，Codex 视图）。.deb=v26.1212.32238 官方直链 persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb，Ubuntu24.04 x64 X11 启动验证过（窗口 ChatGPT + zygote 健康，user-data-dir=~/.config/Codex）。未验：桌面 UI 内 glm profile 可用性（需 ChatGPT 账号登录后实测）。登录/Computer Use 限制见 learn.chatgpt.com/docs/linux/linux-app。
+- 桌面端运维两则（1215）：①应用有单实例锁——第二个实例把启动转交现实例后自退（systemd-run 显 inactive 是正常现象），迁移 systemd 托管的正确序=先杀现有实例再 systemd-run；②常驻托管=`systemd-run --user --unit=app-chatgpt /usr/bin/chatgpt`（DISPLAY/XAUTHORITY 从 systemctl --user show-environment 提取，systemd user manager 自带）；Hermes terminal(background) 跟踪 Electron 常规日志会高频误报 error 哨兵（errorCode=null 字段名匹配），禁用作长驻方案。
