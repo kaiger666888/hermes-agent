@@ -1,7 +1,7 @@
 ---
 name: codex-driver
 description: "Codex 老司机：codex CLI+glm-5.3-flash 守卫派工，听召唤发车。"
-version: 1.2.0
+version: 1.3.0
 author: Hermes Agent
 license: MIT
 platforms: [linux]
@@ -17,13 +17,13 @@ metadata:
 
 **When to Use**：**前端任务默认派 codex 老司机（1212 Kai 令）**——凡前端/页面/HTML/CSS/JS 交互类开发与排障，无需 Kai 点名即派本司机（operator 做工单+验收），实证：tweb 深链 RCA 两连捷（行号链完整+主动纠工单绝对化说法+修复方案 APPROVE 评审）。其余触发：Kai 点名「codex老司机」跑开发任务；或需要 Responses 协议生态工具链、轻量单文件改动、与 glm/zcode 老司机并行分兵时。复杂 GSD 工作流归 glm老司机，智谱原生生态归 zcode老司机。
 
-OpenAI Codex CLI（本机 0.139.0，nvm node v24.13.0）由 glm-5.3-flash 驱动，走智谱 **原生 Responses 协议**端点 `open.bigmodel.cn/api/v1`——无需 Responses→Chat 转换代理。2026-12-02 端到端定谳（探针 200 + codex exec agent 循环 + 守卫启动器 E2E DRIVER_EXIT_0）。
+OpenAI Codex CLI（本机 0.177.4，nvm node v24.13.0）由 glm-5.3-flash 驱动，走智谱 **原生 Responses 协议**端点 `open.bigmodel.cn/api/v1`——无需 Responses→Chat 转换代理。2026-12-02 端到端定谳（探针 200 + codex exec agent 循环 + 守卫启动器 E2E DRIVER_EXIT_0）。
 
 ## 三老司机对比
 
 | | glm老司机 | zcode老司机 | codex老司机 |
 |---|---|---|---|
-| Agent | Claude Code | ZCode CLI | Codex CLI 0.139 |
+| Agent | Claude Code | ZCode CLI | Codex CLI 0.177 |
 | 模型 | glm-5.3-flash | glm-5.4 | glm-5.3-flash |
 | 协议 | Anthropic messages | anthropic kind | **OpenAI Responses**（`/api/v1`） |
 | 启动 | `claude -p` | `zcode -p` | `codex --profile glm exec` |
@@ -42,6 +42,8 @@ OpenAI Codex CLI（本机 0.139.0，nvm node v24.13.0）由 glm-5.3-flash 驱动
 config.toml 关键字段：`base_url="https://open.bigmodel.cn/api/v1"` + `wire_api="responses"` + `experimental_bearer_token`；`model_context_window=262144`、`model_reasoning_effort="minimal"`、`approval_policy="never"`、`sandbox_mode="danger-full-access"`。
 
 API key 单一真源 = `~/.hermes/config.yaml` 的 zhipu key（与其他 GLM 老司机同源）。
+
+多模型任务级路由（不同任务→不同模型/强度）的四层机制与 GLM 适配见 `references/model-routing.md`。
 
 ## 快速启动（Kai 说「codex老司机 跑X」时）
 
@@ -74,6 +76,17 @@ EOF
 
 > 模型身份双确认律（对称 zcode-driver Pitfall 14）：`只回复CX_OK` 只证通道不证身份——**flash 自报模型名不可信**（会答 GPT-5，自我认知噪声）；身份判定以 codex 会话头 `model:` 行为准（`model: glm-5.3-flash` = 走对），自报仅作弱信号。
 
+## 版本升级（CLI 本体）
+
+1. 对版本：`codex --version` vs `npm view @openai/codex version`（PATH 须含 nvm node bin）
+2. 升级：`npm install -g @openai/codex@latest`
+3. **升级后验证序**（跨大版本必走全链——profile/config 语义可能变化）：
+   - profile 冒烟：`codex --profile glm exec --skip-git-repo-check "只回复CX_OK"`，EXIT=0
+   - 会话头六字段逐项核验：model / provider / approval / sandbox / reasoning effort / summaries 对齐 profile 预期
+   - 守卫驱动器 E2E：真任务跑 `codex_driver.sh`，DRIVER_EXIT_0 + 工件断言
+4. 新版会对主 config 里的 legacy 键报 ignored 告警——不阻断运行，按告警清单清键消噪音
+5. 同步本 SKILL.md 切换历史；驱动器若因 CLI 面变化需改，三拷贝同步（`~/.hermes/scripts/` + skill `scripts/` + 仓）
+
 ## Pitfalls（12-02 定谳）
 
 1. **⭐ reasoning_effort 继承挂死**：profile 不写 `model_reasoning_effort` 会继承主 config 顶层的 `xhigh`（gpt-5.5 的设定）→ flash 被迫超高推理档，简单任务也长考到 timeout（12-02 实录：RC=124，10 分钟零产出零报错）。profile 必须显式 `model_reasoning_effort = "minimal"`。**挂死特征：会话头打印 `reasoning effort: xhigh`**。
@@ -96,3 +109,4 @@ EOF
 - 2026-12-03：EP 产线首战（kais-mind-model EP06 story→视觉两批）实录：①**429 退避接力是常态**——晚间高峰（19-24点）flash 持续拒，接力器 240s 退避×40 轮覆盖至日切后破窗（轮 9 完成交付）；接力器工件闸的产物名**必须先对齐司机实际命名**（工单写 ah_v1_H0.mp4 司机交 ah_v1_H0_hook.mp4 → 闸门假 0 误停，rc=0 零「工件」≠空转）。②**flash 自报模型名是噪声**——「只回复模型名」探针 flash 自报 GPT-5，以 session 头 `model: glm-5.3-flash / provider: ZAI` 为准（身份双确认律的判据修正）。③EP 产线工单适配：纪律真源按集拷贝进 `episodes/<ep>/orders/ref_*.md` 用仓内路径引用（司机读不到 skill 目录）；voice 四律前置进 story 工单首轮（EP05 返工教训）；窗长合同=TTS 实测 timeline 真值禁照抄 story dur。④司机诚实申报形态：工单约束自相矛盾时 codex 按「只改列出点」正确停车申报 RESULT=FAIL（合规非故障，operator 补列漏项后收口）。
 - 2026-12-02 实战批（EP06 story/视觉）：429 晚高峰长窗 + 日切破窗节律定谳；接力器工件闸顶置律；自报模型名不可信（会话头为准）。
 - 1212 前端实施首战（看板工单3/4）：单棒完役（改码+验收门实测+IMPLEMENT.md）；工单含路线条件分支（预判先行实施+并行独立复核）跑通；operator 复测逮出的全是 operator 侧流程坑（先测后部署/grep 语境误捕），司机实现零缺陷——复测断言自身也要自检。
+- 2026-12-15：Linux 桌面端装上（ChatGPT desktop app preview，Codex 视图）。.deb=v26.1212.32238 官方直链 persistent.oaistatic.com/codex-app-prod/linux/deb/latest/chatgpt_amd64.deb，Ubuntu24.04 x64 X11 启动验证过（窗口 ChatGPT + zygote 健康，user-data-dir=~/.config/Codex）。未验：桌面 UI 内 glm profile 可用性（需 ChatGPT 账号登录后实测）。登录/Computer Use 限制见 learn.chatgpt.com/docs/linux/linux-app。
