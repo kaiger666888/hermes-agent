@@ -8,7 +8,7 @@ platforms: [linux]
 metadata:
   hermes:
     tags: [Coding-Agent, Delegation, Codex, GLM, BigModel]
-    related_skills: [glm-driver-dispatch, autonomous-ai-agents/zcode-driver, openclaw-core/gsd-claude-code, chatgpt-codex-client-ops]
+    related_skills: [glm-driver-dispatch, autonomous-ai-agents/zcode-driver, openclaw-core/gsd-claude-code, chatgpt-codex-client-ops, orchestration/kais-cto]
 ---
 
 # Codex 老司机
@@ -65,7 +65,7 @@ EOF
 
 **只读调查/RCA 工单适配**：根因鉴定类派工在工单里写死「只读禁改码 + 引用必须 文件:行号 且出自 workdir 内快照 + 核不到写未验证」，并**把源码快照预置进 workdir**（上轮抓好的 tar/clone 解包放 workdir，司机零网络往返直接引证）；交付物固定单文件 REPORT.md，收车=工件闸。
 
-**实施类工单适配**：改码工单交付物=git diff + IMPLEMENT.md（改动摘要+验收门逐条实测输出，尾行 RESULT: IMPLEMENT DONE/FAIL）；验收门写进工单（py_compile + node --check + 冒烟断言 + 禁改区清单）。**司机自报 DONE 必 operator 独立复测**：①冒烟真值自跑（司机输出会挑好话说）；②**前端工单必复核司机写的 DOM 选择器**——grep 进预置源码快照验证，复合类名 `.a.b` 要求两类名在同元素**共存**（classList.add('a','b') 实证），单类名各自存在≠复合选择器命中，司机凭空编选择器是前端工单最常见翻车点；③禁改区 diff 审（工单点名的 sort/核心状态机等禁碰）；④复测断言自身先自检——线上 DOM 门必须在 cp+restart 之后跑（先测后部署=测旧版出假缺项），grep 禁词/残留类断言先看命中行语境再定回炉（文档「引用旧样本作示例」的行会被误捕）；⑤**配置/策略类交付必做护栏实弹对照**——除绿路外造越权/坏参工单真打守卫取 REJECT transcript（fail-close 拦截面要用坏输入证明，绿路 PASS 证明不了拦截面存在）；⑥**同仓在飞司机棒期间 operator 审计只挂单不动手**——发现的问题记入挂起账，等棒收车再修，禁与司机并行编辑同一仓文件（双向覆写竞态）。⑦**persistent 长棒会自改 runtime skill/脚本**——持续模式指令驱动司机把当批经验直接写进它能读到的 SKILL.md（实测：persistent 配方与两条 pitfall 均为司机棒自落），收车 operator 必 diff 盘点司机触碰过的 skill 在 runtime 与真源仓两份拷贝的漂移，按双拷贝义务同步（仓侧 commit 等审核过审再 push）。工单涉外部仓边界时在工单写明禁改仓的当前 sha256，收车重测对拍作零改动证据。⑧**bug 修复棒禁重新设计**：operator 审查定谳并经 Kai 拍板的缺陷，修复棒工单写死「按已拍板方案机械修复，禁重新设计」并附逐态回归清单（每态=输入变体→期望 exit/status/reason 文案）；判据冻结后司机只实现不改判据，收车 operator 按同一清单独立重打全谱 transcript（绿路/越权/欠档/互斥各态都要真打），禁只验绿路——修梃语义的正确性靠坏态 REJECT 证明，不是靠 PASS。⑨**persistent 长棒 commit 盘点**：持续模式棒可能自导向产生工单外交付（自拟 commit 消息/额外文件）——收车除工件闸外必 `git log <发车基线>..HEAD` 逐条归因（工单内交付 vs 计划外自导向），计划外 commit 审实质与文件边界后再决定纳入汇报或提示 Kai 回退，禁静默混进交付清单。⑩**决策页授权律（1216 v3 批首例）**：Kai 决策页票串含授权语义（如 CC=pass=授权实施批）时，实施棒工单引用票串原文作授权链出处，司机可 commit 真源仓（含 fleet 类机读路由仓），边界写「允许 commit 禁 push（push 由 operator 收车后按 1206 令执行）」；收车 operator 必须亲自验证票串原文与工单引用一致（防司机凭空造授权），再 push。工单可含路线条件分支：预判主因证据充分时 operator 先行实施修复+并行派独立复核工单（只读定谳+修复评审），双路收敛=实施不空等定谳。
+**实施类工单适配**：改码工单交付物=git diff + IMPLEMENT.md（改动摘要+验收门逐条实测输出，尾行 RESULT: IMPLEMENT DONE/FAIL）；验收门写进工单（py_compile + node --check + 冒烟断言 + 禁改区清单）。**司机自报 DONE 必 operator 独立复测**：①冒烟真值自跑（司机输出会挑好话说）；②**前端工单必复核司机写的 DOM 选择器**——grep 进预置源码快照验证，复合类名 `.a.b` 要求两类名在同元素**共存**（classList.add('a','b') 实证），单类名各自存在≠复合选择器命中，司机凭空编选择器是前端工单最常见翻车点；③禁改区 diff 审（工单点名的 sort/核心状态机等禁碰）；④复测断言自身先自检——线上 DOM 门必须在 cp+restart 之后跑（先测后部署=测旧版出假缺项），grep 禁词/残留类断言先看命中行语境再定回炉（文档「引用旧样本作示例」的行会被误捕）；⑤**配置/策略类交付必做护栏实弹对照**——除绿路外造越权/坏参工单真打守卫取 REJECT transcript（fail-close 拦截面要用坏输入证明，绿路 PASS 证明不了拦截面存在）；⑥**同仓在飞司机棒期间 operator 审计只挂单不动手**——发现的问题记入挂起账，等棒收车再修，禁与司机并行编辑同一仓文件（双向覆写竞态）。⑦**persistent 长棒会自改 runtime skill/脚本**——持续模式指令驱动司机把当批经验直接写进它能读到的 SKILL.md（实测：persistent 配方与两条 pitfall 均为司机棒自落），收车 operator 必 diff 盘点司机触碰过的 skill 在 runtime 与真源仓两份拷贝的漂移，按双拷贝义务同步（仓侧 commit 等审核过审再 push）。工单涉外部仓边界时在工单写明禁改仓的当前 sha256，收车重测对拍作零改动证据。⑧**bug 修复棒禁重新设计**：operator 审查定谳并经 Kai 拍板的缺陷，修复棒工单写死「按已拍板方案机械修复，禁重新设计」并附逐态回归清单（每态=输入变体→期望 exit/status/reason 文案）；判据冻结后司机只实现不改判据，收车 operator 按同一清单独立重打全谱 transcript（绿路/越权/欠档/互斥各态都要真打），禁只验绿路——修梃语义的正确性靠坏态 REJECT 证明，不是靠 PASS。⑨**persistent 长棒 commit 盘点**：持续模式棒可能自导向产生工单外交付（自拟 commit 消息/额外文件）——收车除工件闸外必 `git log <发车基线>..HEAD` 逐条归因（工单内交付 vs 计划外自导向），计划外 commit 审实质与文件边界后再决定纳入汇报或提示 Kai 回退，禁静默混进交付清单。⑩**决策页授权律（1216 v3 批首例）**：Kai 决策页票串含授权语义（如 CC=pass=授权实施批）时，实施棒工单引用票串原文作授权链出处，司机可 commit 真源仓（含 fleet 类机读路由仓），边界写「允许 commit 禁 push（push 由 operator 收车后按 1206 令执行）」；收车 operator 必须亲自验证票串原文与工单引用一致（防司机凭空造授权），再 push。工单可含路线条件分支：预判主因证据充分时 operator 先行实施修复+并行派独立复核工单（只读定谳+修复评审），双路收敛=实施不空等定谳。⑪**operator 复测遇假象先撤自己的探针**：司机交付被 operator 探针判 BAD 时，逐层排查「期望值编码对不对 → 工料残窗字段是否只改了 task_type → 参照对象字段拼错/杜撰」——逐字段改齐体内约束或按真实拓扑重造再打，真缺陷必附 reason 文本证据定锤；禁拿带己方工件错误的 BAD 标记去否决司机交付。
 
 ## 切换模型流程（每次换模型照走）
 
@@ -146,6 +146,7 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 13. **⭐ headless 发车必须显式钉死沙箱+审批**：裸默认通道（无 `--profile`）不带 glm profile 那两个覆写——Linux 沙箱初始化失败 + exec 模式无审批通道 → 读写全拒、零工件、EXIT_0 假成功。任何通道发车一律显式 `-c sandbox_mode="danger-full-access" -c approval_policy="never"`（或用已含覆写的 profile）。假成功识别三联：EXIT=0 + 回复是「could not read/attach/paste」类求助 + 工件零落盘。
 14. **模型枚举真值**：`codex debug models`（或 app-server `model/list`）——逐模型可见性/强度档/窗口以实时输出为准，目录残留≠可用（退役模型仍可能留在 `review_model` 位且不报错、不升档）。**⚠️ 输出巨量（~921K chars，含全部 base_instructions/policy 全文），terminal 直跑必超捕获窗**——只查档位/窗口时用 `… | head -N` 限定，或落盘后 grep 目标字段（supported_reasoning_levels / context_window），禁裸跑后靠截断输出判档。
 15. **守卫派生的档位覆写要防 sed 双重转义**：档位值含引号（`-c "model_reasoning_effort=\"persistent\""`）时 sed 里要 `\\"` 转义（sh 层剥一层、sed 层剥一层）；派生后必 `bash -n` 语法门 + `grep -n 'codex --profile' -A3` 目检覆写落位，再发车。
+16. **exec resume 子命令不支持 --profile 与 -C**（0.177 实测 exit=2 usage 报错）——续会话一律裸 `codex exec resume <session_id>` + `-m <模型>` 显式钉模型（补 profile 缺位，模型钉死律不断）+ `-c` 覆写档位/沙箱/审批照常生效 + workdir 靠守卫前置 cd。守卫改判逻辑的离线桩测试必须 **HOME 前置**伪造 codex——PATH 前置桩会被守卫内部 `export PATH` 绕过打到真 codex（烧真配额且三态全假绿，1216 kais-cto 批实录）。
 
 ## 切换历史
 
