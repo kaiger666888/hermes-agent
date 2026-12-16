@@ -36,6 +36,7 @@ OpenAI Codex CLI（本机 0.177.4，nvm node v24.13.0）由 glm-5.3-flash 驱动
 1. `~/.codex/glm.config.toml` — profile 真源。0.139 语义：`--profile glm` 读独立文件 `glm.config.toml`；主 config 里的 legacy `[profiles.glm]` 表会**硬报错拒绝启动**（12-02 实踩，已迁出）。
 2. `~/.codex/models.json` — 模型目录。**glm-5.3-flash slug 必须在此声明**，官方默认目录只有 glm-5.4/glm-5-turbo。`model_catalog_json` 字段指路。
 3. `~/.hermes/scripts/codex_driver.sh` — 守卫启动器，用法对称 glm_driver.sh：`codex_driver.sh <prompt_file> <log_file> [workdir]`，退出码 0=成功 / 86=上游拒绝(日志特征 grep 改判) / 91=codex 非零 / 90=环境错。内置 PATH 守卫（codex 不在默认 PATH）。版本化拷贝在本地 `scripts/codex_driver.sh`，改动须双向同步。
+4. `~/.hermes/scripts/codex_astra_driver.sh` — astra 终审档正式守卫（`--profile final` + 沙箱/审批双覆写已固化在脚本内），签名与 codex_driver.sh 同（`<prompt> <log> [workdir]`）。守卫生命周期律：临时 sed 派生件经真批次验证后即升正式脚本（禁长期依赖 /tmp 派生件——重建会话即蒸发且无版本化拷贝）。
 
 > **⚠️ 双拷贝同步义务**：本 skill 属 bundled 类别——runtime（`~/.hermes/skills/autonomous-ai-agents/codex-driver/`）与真源仓（`/data/workspace/hermes-agent/skills/autonomous-ai-agents/codex-driver/`）是两份独立文件。改任一侧后必须 cp 回另一侧 + 仓侧 commit+push（remote `fork`，分支 `main`），防漂移（对称 zcode-driver 同款条款）。
 
@@ -60,7 +61,7 @@ EOF
 # 3. 完成通知后：tail log 看 DRIVER_EXIT_N + 最终回复 + tokens used；git diff / 工件断言验收
 ```
 
-长 prompt 写文件（驱动器固定发 `Read <prompt_file> and execute`，flash 自己会 cat）。多棒链式接力用**工件存在性**闸门（对称 zcode-driver：判工件在位不判 EXIT，rc=0 零工件=空转棒）；闸门每轮**顶置**——发车前先验，rc≠0 后也复验（429 断流棒可能已落盘工件，盲发下一轮会覆写好稿）。断流/中断棒后**续作工单只含缺口交付物**：先盘点上一棒已落地并验收的工件，工单写明「续作，X 已完成验收，只做 Y」——整单重发会把已完成交付物的成本再烧一遍。
+长 prompt 写文件（驱动器固定发 `Read <prompt_file> and execute`，flash 自己会 cat）。**外部需求源（Notion 页/网页/长文档）先物化进目标仓**（如 `docs/<topic>-spec-v1.md`），工单只写仓内相对路径——勿引用 /tmp 绝对路径：司机上下文里 /tmp 附件态存在且迁移后不可达，且仓内 SPEC 自带版本归属（1216 orchestrator P0 批实证）。多棒链式接力用**工件存在性**闸门（对称 zcode-driver：判工件在位不判 EXIT，rc=0 零工件=空转棒）；闸门每轮**顶置**——发车前先验，rc≠0 后也复验（429 断流棒可能已落盘工件，盲发下一轮会覆写好稿）。断流/中断棒后**续作工单只含缺口交付物**：先盘点上一棒已落地并验收的工件，工单写明「续作，X 已完成验收，只做 Y」——整单重发会把已完成交付物的成本再烧一遍。
 
 **只读调查/RCA 工单适配**：根因鉴定类派工在工单里写死「只读禁改码 + 引用必须 文件:行号 且出自 workdir 内快照 + 核不到写未验证」，并**把源码快照预置进 workdir**（上轮抓好的 tar/clone 解包放 workdir，司机零网络往返直接引证）；交付物固定单文件 REPORT.md，收车=工件闸。
 
@@ -111,6 +112,23 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 - **单实例锁**：第二个实例把启动转交现实例后自退——`systemd-run` 显 `inactive` ≠ 失败；迁移到 systemd 托管的正确序 = 先杀现有实例，再 systemd-run。
 - **日志判读**：`errorCode=null`/`connectionError=null` 是字段名带空值 ≠ 错误，grep 哨兵按字段名误报时先读值再定性；`on_device_model ... Error loading backend` 是 Electron-on-Linux 通病，与 Codex 功能无关。Electron 应用常规日志含大量含 error 字样的结构化行——长驻进程禁用 Hermes terminal(background) 的 error 哨兵跟踪，改 systemd 单元托管。
 
+## 非默认 profile 派生守卫标准配方
+
+**final/astra 档免派生**：已有正式守卫 `~/.hermes/scripts/codex_astra_driver.sh`（`--profile final` + 沙箱/审批双覆写固化），直接调用；非默认档位类（persistent 等）在同一脚本上再 sed 派生档位覆写，配方见下；本节 sed 配方同样适用于其余临时/新档位。
+
+任何非默认 profile（light/未来档位）发车前过两道前置门，profile 文件一律不改（改档位走拷贝新 profile 文件）：
+
+1. **通道冒烟**（rc=0 且回复正常才继续；profile 不动，沙箱/审批覆写全在命令行显式给）：
+   `codex --profile <p> exec --skip-git-repo-check -c 'sandbox_mode="danger-full-access"' -c 'approval_policy="never"' "只回复 OK" </dev/null`
+   非默认 profile 自带的 read-only/workspace-write 沙箱在 headless 下必触发 bubblewrap userns 初始化失败（Pitfall 6/13）——签名=日志报 bubblewrap 警告 + 司机回「Could you paste or attach」类求助，发现即按 PID 杀重发。
+2. **sed 派生守卫**（两条 -e 按序生效，第二条匹配的是第一条替换后的形态，禁倒序）：
+   `sed -e 's/--profile glm/--profile <p>/' -e 's|codex --profile <p> exec|codex --profile <p> exec -c "sandbox_mode=\\"danger-full-access\\"" -c "approval_policy=\\"never\\""|' ~/.hermes/scripts/codex_driver.sh > /tmp/<batch>_driver.sh`
+   产出必 `grep -n 'codex --profile'` 核对双覆写落在 exec 与 --skip-git-repo-check 之间；readiness 用 `pgrep -af 'codex --profile <p>'` 看 argv 双覆写在位；收车核会话头四字段（model/provider/approval/sandbox）。
+
+**astra persistent 档实测配方（1216 定谳）**：在 codex_astra_driver.sh 上一条 sed 再派生档位覆写——`sed -e 's|codex --profile final exec|codex --profile final exec -c "model_reasoning_effort=\\"persistent\\""|' … > /tmp/<batch>_persist_driver.sh`；persistent（持续模式，24h 预算，档位枚举含 low/medium/high/xhigh/max/ultra/persistent）与 max 均**不落 profile 文件**，一律 -c 覆写。发车前通道冒烟必带同款 `-c 'model_reasoning_effort="persistent"'` 才验得到真档位（不带覆写的冒烟验的是 profile 里写的 xhigh）。
+
+**守卫本体/派生改判逻辑改动必须离线自测（PATH 前置伪造 codex 桩，零配额）三态**：rc=0+日志含 429 文本→断言 0；rc=0 干净→0；rc=1+429→86。假 86 回归只有这组桩测试能抓，改完 grep 逻辑必跑。
+
 ## Pitfalls（12-02 定谳）
 
 1. **⭐ reasoning_effort 继承挂死**：profile 不写 `model_reasoning_effort` 会继承主 config 顶层的 `xhigh`（gpt-5.5 的设定）→ flash 被迫超高推理档，简单任务也长考到 timeout（12-02 实录：RC=124，10 分钟零产出零报错）。profile 必须显式写 effort 档（现役 max）——省略才致命，写哪档是选型问题。**挂死特征：会话头打印 `reasoning effort: xhigh`**。
@@ -126,11 +144,13 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 11. **429 配额窗昼夜节律**：晚高峰（~19-21 点）可持续 1h+ 全拒；日切/深夜窗（~0 点前后）常破。退避接力 180~240s×40 轮 ≈2~2.5h 覆盖，挂 terminal background+notify（禁手等禁降级）。中途 429 断流可发生在大量工作后（单棒 44K tokens 实录）——断流≠没干活，先验工件再定重发。
 12. **杀接力器按 PID 精确清**：停车先 `ps aux` 全清单认出接力壳/守卫/codex 三层各自 PID 逐个 kill（kill 壳不带子进程，残留 codex 会继续写工件），杀完 ps 复查清零。
 13. **⭐ headless 发车必须显式钉死沙箱+审批**：裸默认通道（无 `--profile`）不带 glm profile 那两个覆写——Linux 沙箱初始化失败 + exec 模式无审批通道 → 读写全拒、零工件、EXIT_0 假成功。任何通道发车一律显式 `-c sandbox_mode="danger-full-access" -c approval_policy="never"`（或用已含覆写的 profile）。假成功识别三联：EXIT=0 + 回复是「could not read/attach/paste」类求助 + 工件零落盘。
-14. **模型枚举真值**：`codex debug models`（或 app-server `model/list`）——逐模型可见性/强度档/窗口以实时输出为准，目录残留≠可用（退役模型仍可能留在 `review_model` 位且不报错、不升档）。
+14. **模型枚举真值**：`codex debug models`（或 app-server `model/list`）——逐模型可见性/强度档/窗口以实时输出为准，目录残留≠可用（退役模型仍可能留在 `review_model` 位且不报错、不升档）。**⚠️ 输出巨量（~921K chars，含全部 base_instructions/policy 全文），terminal 直跑必超捕获窗**——只查档位/窗口时用 `… | head -N` 限定，或落盘后 grep 目标字段（supported_reasoning_levels / context_window），禁裸跑后靠截断输出判档。
+15. **守卫派生的档位覆写要防 sed 双重转义**：档位值含引号（`-c "model_reasoning_effort=\"persistent\""`）时 sed 里要 `\\"` 转义（sh 层剥一层、sed 层剥一层）；派生后必 `bash -n` 语法门 + `grep -n 'codex --profile' -A3` 目检覆写落位，再发车。
 
 ## 切换历史
 
-- 1216：kais-fleet 批（astra profile 终审档首战）假 86 根修——codex_driver.sh 落 glm 同款（rc=0 不再按日志特征改判 86），三例离线自测过；runtime/skill/scripts 与仓侧三拷贝同步。astra 派生守卫配方（sed --profile final + 显式沙箱/审批双覆写）实战验证：92K tokens 单棒完役 34/34。
+- 1216晚：**astra persistent 持续档首战**（Notion 多智能体调度架构 P0 批）——`codex debug models` 实证 astra 档位枚举含 persistent（24h 预算持续模式），在 codex_astra_driver.sh 上 sed 派生 `-c model_reasoning_effort="persistent"` 覆写守卫；通道冒烟+发车会话头双确认 `reasoning effort: persistent`，早期判活三重确认（进程活+转录增长+环境勘察起步）75s 完成。配方已固化进「非默认 profile 派生守卫标准配方」节。
+- 1216：kais-fleet 批（astra profile 终审档首战）假 86 根修——codex_driver.sh 落 glm 同款（rc=0 不再按日志特征改判 86），三例离线自测过；runtime/skill/scripts 与仓侧三拷贝同步。astra 派生守卫配方（sed --profile final + 显式沙箱/审批双覆写）实战验证：92K tokens 单棒完役 34/34。随后 v2 批守卫转正：`codex_astra_driver.sh` 升正式脚本（双覆写固化），增量批 E2E DRIVER_EXIT_0 首秀验证。
 
 - 2026-12-02晚：升级 0.139.0 → **0.177.4**（npm -g）。profile 六字段（model/provider/approval/sandbox/effort/summaries）全兼容，守卫驱动器 E2E DRIVER_EXIT_0。新版对主 config 的 legacy 键（disable_response_storage/network_access/windows_wsl_setup_acknowledged）报 ignored 告警，已清除。
 - 2026-12-02：建链定谳。glm-5.3-flash via `/api/v1` Responses，E2E（文件创建 agent 循环）+ 守卫驱动器双绿。context_window 实配 262144（探针未压上限，长任务按 ~200K 预算）。
@@ -146,4 +166,4 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 
 - **接力器** `~/.hermes/scripts/codex_loop.sh <loop.md> [--dry-run]`：五相串行（调研=light/max/只读 → 设计=final/astra-xhigh/可写 → 实现=默认/low → 测试修复=默认/medium → 终审=final/只读失败停机）。loop.md 契约=恰好 5 条 `EXPECTED:<文件名>`（冒号后紧贴文件名，带空格不识别）；工件闸=EXIT=0 且 ls 判在位；升档链重试限 2；429/limit/rejected 日志特征=停机保留现场非零退出，禁降档。
 - **角色表** `~/.codex/roles/{glm-scan,oai-scan,oai-check}.toml` + `[agents]` 注册块（config.toml 末尾追加）+ `light.config.toml`（ZAI/flash/max/只读）+ `final.config.toml`（openai/astra/xhigh/只读）。角色文件切不了 provider（继承律）——glm-scan 仅限 ZAI 池父会话 fan-out。
-- **假 86 裁语（重要）**：codex 日志含 429 重试穿透成功时，codex_driver.sh 会把 rc=0 改判 86——**EXIT_86 ≠ 失败**，验收裁语=工件断言（交付物全在位+自检输出真）即真完成，按工件闸放行；零工件才立 429 接力。与 zcode-driver「rc=0 且工件断言」同律。
+- **假 86 裁语（重要）**：守卫已根修（仅 rc≠0 才按日志特征定罪，rc=0 时日志内合法提及不再改判）——存量日志仍按「rc=86+工件完整=正常收车，勿自动续作覆写好稿」验收；改判逻辑改动后必跑离线三态桩自测（见上方配方节）。验收裁语=工件断言（交付物全在位+自检输出真）；零工件才立 429 接力。与 zcode-driver「rc=0 且工件断言」同律。
