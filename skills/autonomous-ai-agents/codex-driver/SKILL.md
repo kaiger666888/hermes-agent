@@ -65,7 +65,7 @@ EOF
 
 **只读调查/RCA 工单适配**：根因鉴定类派工在工单里写死「只读禁改码 + 引用必须 文件:行号 且出自 workdir 内快照 + 核不到写未验证」，并**把源码快照预置进 workdir**（上轮抓好的 tar/clone 解包放 workdir，司机零网络往返直接引证）；交付物固定单文件 REPORT.md，收车=工件闸。
 
-**实施类工单适配**：改码工单交付物=git diff + IMPLEMENT.md（改动摘要+验收门逐条实测输出，尾行 RESULT: IMPLEMENT DONE/FAIL）；验收门写进工单（py_compile + node --check + 冒烟断言 + 禁改区清单）。**司机自报 DONE 必 operator 独立复测**：①冒烟真值自跑（司机输出会挑好话说）；②**前端工单必复核司机写的 DOM 选择器**——grep 进预置源码快照验证，复合类名 `.a.b` 要求两类名在同元素**共存**（classList.add('a','b') 实证），单类名各自存在≠复合选择器命中，司机凭空编选择器是前端工单最常见翻车点；③禁改区 diff 审（工单点名的 sort/核心状态机等禁碰）；④复测断言自身先自检——线上 DOM 门必须在 cp+restart 之后跑（先测后部署=测旧版出假缺项），grep 禁词/残留类断言先看命中行语境再定回炉（文档「引用旧样本作示例」的行会被误捕）。工单可含路线条件分支：预判主因证据充分时 operator 先行实施修复+并行派独立复核工单（只读定谳+修复评审），双路收敛=实施不空等定谳。
+**实施类工单适配**：改码工单交付物=git diff + IMPLEMENT.md（改动摘要+验收门逐条实测输出，尾行 RESULT: IMPLEMENT DONE/FAIL）；验收门写进工单（py_compile + node --check + 冒烟断言 + 禁改区清单）。**司机自报 DONE 必 operator 独立复测**：①冒烟真值自跑（司机输出会挑好话说）；②**前端工单必复核司机写的 DOM 选择器**——grep 进预置源码快照验证，复合类名 `.a.b` 要求两类名在同元素**共存**（classList.add('a','b') 实证），单类名各自存在≠复合选择器命中，司机凭空编选择器是前端工单最常见翻车点；③禁改区 diff 审（工单点名的 sort/核心状态机等禁碰）；④复测断言自身先自检——线上 DOM 门必须在 cp+restart 之后跑（先测后部署=测旧版出假缺项），grep 禁词/残留类断言先看命中行语境再定回炉（文档「引用旧样本作示例」的行会被误捕）；⑤**配置/策略类交付必做护栏实弹对照**——除绿路外造越权/坏参工单真打守卫取 REJECT transcript（fail-close 拦截面要用坏输入证明，绿路 PASS 证明不了拦截面存在）；⑥**同仓在飞司机棒期间 operator 审计只挂单不动手**——发现的问题记入挂起账，等棒收车再修，禁与司机并行编辑同一仓文件（双向覆写竞态）。工单可含路线条件分支：预判主因证据充分时 operator 先行实施修复+并行派独立复核工单（只读定谳+修复评审），双路收敛=实施不空等定谳。
 
 ## 切换模型流程（每次换模型照走）
 
@@ -125,7 +125,7 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
    `sed -e 's/--profile glm/--profile <p>/' -e 's|codex --profile <p> exec|codex --profile <p> exec -c "sandbox_mode=\\"danger-full-access\\"" -c "approval_policy=\\"never\\""|' ~/.hermes/scripts/codex_driver.sh > /tmp/<batch>_driver.sh`
    产出必 `grep -n 'codex --profile'` 核对双覆写落在 exec 与 --skip-git-repo-check 之间；readiness 用 `pgrep -af 'codex --profile <p>'` 看 argv 双覆写在位；收车核会话头四字段（model/provider/approval/sandbox）。
 
-**astra persistent 档实测配方（1216 定谳）**：在 codex_astra_driver.sh 上一条 sed 再派生档位覆写——`sed -e 's|codex --profile final exec|codex --profile final exec -c "model_reasoning_effort=\\"persistent\\""|' … > /tmp/<batch>_persist_driver.sh`；persistent（持续模式，24h 预算，档位枚举含 low/medium/high/xhigh/max/ultra/persistent）与 max 均**不落 profile 文件**，一律 -c 覆写。发车前通道冒烟必带同款 `-c 'model_reasoning_effort="persistent"'` 才验得到真档位（不带覆写的冒烟验的是 profile 里写的 xhigh）。
+**astra persistent 档实测配方（1216 定谳）**：在 codex_astra_driver.sh 上一条 sed 再派生档位覆写——`sed -e 's|codex --profile final exec|codex --profile final exec -c "model_reasoning_effort=\\"persistent\\""|' … > /tmp/<batch>_persist_driver.sh`；persistent（持续模式，24h 预算，档位枚举含 low/medium/high/xhigh/max/ultra/persistent）与 max 均**不落 profile 文件**，一律 -c 覆写。发车前通道冒烟必带同款 `-c 'model_reasoning_effort="persistent"'` 才验得到真档位（不带覆写的冒烟验的是 profile 里写的 xhigh）。该派生件经真批次验证已升正式脚本：本 skill `scripts/codex_astra_persist_driver.sh`（三拷贝纪律同 codex_driver.sh；安装=cp 至 `~/.hermes/scripts/` + chmod +x）。新 persistent 批直接调用正式守卫，禁从 /tmp 派生件起步。
 
 **守卫本体/派生改判逻辑改动必须离线自测（PATH 前置伪造 codex 桩，零配额）三态**：rc=0+日志含 429 文本→断言 0；rc=0 干净→0；rc=1+429→86。假 86 回归只有这组桩测试能抓，改完 grep 逻辑必跑。
 
