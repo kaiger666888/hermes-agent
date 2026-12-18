@@ -1,7 +1,7 @@
 ---
 name: codex-driver
 description: "Codex 老司机：codex CLI+glm-5.3-flash 守卫派工，听召唤发车。"
-version: 1.6.2
+version: 1.6.3
 author: Hermes Agent
 license: MIT
 platforms: [linux]
@@ -153,10 +153,11 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 18. **⭐ 429 断流长任务优先 resume 接力而非 fresh 重发**：fresh 棒每轮从零烧配额——烧 235K tokens 收尾期被 429 打断后，后续 fresh 棒全被秒拒（断流棒进度全损）；改 resume 同一 session 接力（工件闸照旧盯交付物尾行）后 252K 累进直至 rc=0 收车。判别式：续作工单只写缺口交付物，resume 轮 rc=1 秒退先查 provider 报错再当 429。**秒拒零工作的棒也留可续 sid**——codex exec 先建会话再打 API，429 秒拒首棒的日志头部已有 session id，直接 resume 它勿 fresh 重发（首棒 4 秒被拒、resume 轮即正常干活的实证）；守卫驱动器无 resume 模式，resume 接力=独立 bash 脚本直调 codex exec resume + 全套 -c 覆写 + cd 前置 workdir。
 
 20. **⭐ 守卫脚本热编辑=在飞棒自杀**：wrapper 是 bash 逐句解析执行——发车后编辑/重写守卫脚本（补 grep 串/改判逻辑）会在 codex 长跑期间被 bash 重读解析，半写入瞬间=语法错退出（1218 实录：行41「未预期的记号 429」+ 无 DRIVER_EXIT 尾标；codex 子进程被 init 收养成孤儿继续干活，工件不损但守卫改判/退出码链断）。处方：①改守卫必离线改（bash -n 过+桩测试三态）再原子替换（cp 到新名+mv 覆写，mv 原子语义对 bash 重读安全）；②发车后禁碰守卫脚本本体；③孤儿 codex 处置=ps -o pid,ppid 确认 ppid=1 后按 argv 工单名认臂，产物闸照常盯（工件侧判定），守卫侧尾标缺失属预期非故障。
+   ④codex 会话中断续作用 `codex exec resume <session_id> -m gpt-6.3-astra <覆写…>`（专用守卫 codex_astra_resume_driver.sh 1218 建档）：resume 子命令不吃 --profile/-C，模型必须显式 -m（否则回落 config 顶层 gpt-6.2-sol 错档）；会话原档与 -m 不一致仅警告不拒。④发车通道侧同型坑：长棒唯一正道=terminal(background=true)+notify——execute_code 同步 subprocess 带 timeout 跑守卫，超时只杀 wrapper 壳（Python 对直接子进程发 kill），codex 孙进程被 init 收养成孤儿续跑，同落「守卫链断+尾标缺失」形态；已在飞孤儿按 ③ 处置（kill -0 盯活+工件闸收车），后继工单用工件闸接力脚本串行（防双 persistent 并飞烧配额）。
 
 ## 切换历史
 
-- 1218b：守卫热编辑竞态定谳（Pitfall 20）——发车后编辑 codex_astra_persist_driver.sh 撞在飞 bash 重解析，半写入语法错杀 wrapper；codex 孤儿续跑工件不损。改守卫=离线改+原子 mv，发车后脚本冻结。
+- 1218b：守卫热编辑竞态定谳（Pitfall 20）——发车后编辑 codex_astra_persist_driver.sh 撞在飞 bash 重解析，半写入语法错杀 wrapper；codex 孤儿续跑工件不损。改守卫=离线改+原子 mv，发车后脚本冻结；发车通道同步 subprocess 超时同型孤儿（补 ③）。
 - 1218：astra 通道代理前置定谳（Pitfall 19）——openai 直连死致首发 86，冒烟实证 7890 可达后守卫内置代理前置，迷你真工单冒烟法入册；两守卫脚本（codex_astra_persist_driver.sh / codex_astra_driver.sh）已带前置。
 - 1217：看板 TG 点击调研批（研究型工单）——429 窗内 resume 接力定谳（Pitfall 17/18）：resume 带 `-c model_provider` 覆写可跨 429 窗续用已烧 235K tokens 的会话；fresh 重发在断流后全秒拒。
 - 1216晚：**astra persistent 持续档首战**（Notion 多智能体调度架构 P0 批）——`codex debug models` 实证 astra 档位枚举含 persistent（24h 预算持续模式），在 codex_astra_driver.sh 上 sed 派生 `-c model_reasoning_effort="persistent"` 覆写守卫；通道冒烟+发车会话头双确认 `reasoning effort: persistent`，早期判活三重确认（进程活+转录增长+环境勘察起步）75s 完成。配方已固化进「非默认 profile 派生守卫标准配方」节。
