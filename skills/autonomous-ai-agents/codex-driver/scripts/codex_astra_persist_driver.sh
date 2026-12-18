@@ -18,6 +18,8 @@ set -u
 PROMPT="$1"; LOG="$2"; WORKDIR="${3:-$PWD}"
 
 export PATH="$HOME/.nvm/versions/node/v24.13.0/bin:$PATH"
+# 1218修: openai 直连国内不通, codex 通道走 mihomo (7890 冒烟 rc=0 实证)
+export https_proxy="${https_proxy:-http://127.0.0.1:7890}" http_proxy="${http_proxy:-http://127.0.0.1:7890}"
 command -v codex >/dev/null || { echo "CODEX_NOT_FOUND" ; exit 90; }
 [ -f "$PROMPT" ] || { echo "PROMPT_FILE_MISSING:$PROMPT" ; exit 90; }
 cd "$WORKDIR" || { echo "WORKDIR_UNREACHABLE:$WORKDIR" ; exit 90; }
