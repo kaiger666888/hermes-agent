@@ -19,14 +19,14 @@ metadata:
 
 ## 概述
 
-ZCode 是智谱AI的编码 agent（VSCode/Cursor 类 IDE 的 agent 后端），底层调用 GLM 模型（当前 glm-5.4，1123 切换；之前 GLM-5.3/glm-5.3-flash，再之前 GLM-5.2）。它有完整的 CLI 接口，支持 headless（非交互）模式执行开发任务。**已在生产环境完成首个修复任务（2026-08-14，P10 indextts25 ref 断链），链路验证可用**——见 `references/zcode-driver-p10-ref-fix-case.md`。
+ZCode 是智谱AI的编码 agent（VSCode/Cursor 类 IDE 的 agent 后端），底层调用 GLM 模型（现役 glm-5.3-flash；⛔ glm-5.4 全机禁用——1220 Kai 令，禁选禁切，llm-gate deny 兜底；历史：GLM-5.3/glm-5.3-flash/5.2）。它有完整的 CLI 接口，支持 headless（非交互）模式执行开发任务。**已在生产环境完成首个修复任务（2026-08-14，P10 indextts25 ref 断链），链路验证可用**——见 `references/zcode-driver-p10-ref-fix-case.md`。
 
 **当前版本（2026-10-12 升级验证）**：App 3.15.1 + CLI 0.16.9（0.16.5 → 0.16.9）。端到端冒烟通过（yolo 建文件 EXIT=0）。0.16.9 新 CLI 面：`--workflow-mode disabled|onDemand|alwaysOn`（动态工作流）+ `/dwf list|cancel|resume`、`--force-mcs`、`--memory-bench`、`guarded` 权限模式。⚠️ 3.15.1 起解压布局有**三处**必接线：playwright-core symlink + provider 配置 symlink + chrome-sandbox SUID 权限（见 Pitfall 11-12 与 upgrade-procedure 参考）。
 
 | 对比项 | glm老司机 (CC+GLM) | zcode老司机 (ZCode CLI) |
 |--------|-------------------|----------------------|
 | Agent | Claude Code CLI | ZCode CLI (智谱原生) |
-| Model | glm-5.3-flash (08-26切换, via Anthropic API) | glm-5.4 (1123 切换; 之前 glm-5.3-flash 08-27起, 再之前 GLM-5.3) |
+| Model | glm-5.3-flash (08-26切换, via Anthropic API) | glm-5.3-flash（1123 曾切 glm-5.4；⛔ glm-5.4 全机禁用 1220 Kai 令） |
 | 启动 | `claude -p '...'` | `zcode -p '...'` |
 | 权限跳过 | `--dangerously-skip-permissions` | `--mode yolo` |
 | 工作目录 | `cd dir && claude ...` | `--cwd dir` |
@@ -246,7 +246,7 @@ CLI 正常但桌面端 coding plan 连不上 = **双通道拓扑问题**：CLI �
 
 ```json
 {
-  "model": "bigmodel/glm-5.4",
+  "model": "bigmodel/glm-5.3-flash",
   "provider": {
     "bigmodel": {
       "kind": "anthropic",
@@ -287,8 +287,9 @@ CLI 正常但桌面端 coding plan 连不上 = **双通道拓扑问题**：CLI �
 > **⚠️ Token 预算看 projection，不看 config 声明**：`models.limit.context` 里的声明值（如 1048576）不是真实会话窗口——实测 glm-5.4 声明 1M，`--json` 的 `projection.contextWindow` 实报 **200000**。派长任务时按冒烟拿到的 projection 值做预算，勿按配置声明估。
 > **⚠️ 真源仓同步律**：runtime `~/.hermes/skills/autonomous-ai-agents/zcode-driver/` 是真目录拷贝非 symlink——改 runtime 后必须 cp 回仓 commit+push，改仓后必须 cp 回 runtime（新会话才生效），防漂移。归属判定与 fork push 细则见 `software-development/kais-skills-repo` §真源仓两种。
 > **⚠️ 使用纪律两条件**：①zcode 默认请求面额度大（单任务耗 token 10⁷ 量级正常），成本敏感任务先议预算再发车；②工单里 audio/、out/ 类相对路径易被司机当成 repo 根下路径去搜——工单引用项目子目录时一律写全相对路径（如 `episodes/<ep>/audio/`），零上下文司机在根下找不到会白烧一轮侦察（自纠偏合法但费时）。
-> **2026-11-23 切换**：default 模型改为 `glm-5.4`（Kai 指令；API 探针+E2E 冒烟通过，models 列表新增 glm-5.4 条目，旧条目保留为 fallback）。
-> **2026-11-30 切回**：Kai 指令 default 回 `glm-5.3-flash`（E2E 冒烟通过）；glm-5.4 保留在 models 列表可随时切。
+> **2026-11-23 切换**：default 模型改为 `glm-5.4`（当时 Kai 指令；已随 1220 令废止）。
+> ⛔ **2026-12-20 Kai 硬令：glm-5.4 全机禁用**——zcode 侧禁切禁选；config 须保持 flash；自报探针回 GLM-5.4 = 服务端映射异常 → 停派并报 Kai，禁按旧 Pitfall14「config 对齐现实」切过去。
+> **2026-11-30 切回**：Kai 指令 default 回 `glm-5.3-flash`（E2E 冒烟通过）。~~glm-5.4 保留在 models 列表可随时切~~（⛔ 1220 令废止：glm-5.4 全机禁用，models 存档条目禁选）。
 > **实测 contextWindow=200000**（--json projection 实报）：config models 里的 1M limit 只是声明，会话真实窗口以服务端返回为准——长任务 token 预算按 ~200K 规划。
 > **2026-08-27 切换**：default 模型从 `GLM-5.3` 改为 `glm-5.3-flash`（与 ~/.claude-glm CC profile 对齐）。模型名区分大小写，与 glm老司机 settings.json 的 `ANTHROPIC_DEFAULT_OPUS_MODEL=glm-5.3-flash` 同源同端点，已端到端实测（zcode -p 创建文件任务 EXIT=0）。`GLM-5.2`/`GLM-5.3` 保留为 fallback 条目。
 > **真源位置与双拷贝同步**：本 skill 真源已入库 hermes-agent fork 仓 `skills/autonomous-ai-agents/zcode-driver/`（remote 名 `fork`、分支 main）；runtime `~/.hermes/skills/autonomous-ai-agents/zcode-driver/` 是**真目录拷贝非 symlink**——改 runtime 后必须 cp 回仓 commit+push，改仓后必须 cp 回 runtime（新会话才生效），防漂移。归属判定与 fork push 细则见 `software-development/kais-skills-repo` §真源仓两种。
@@ -414,13 +415,15 @@ ls ~/Applications/ZCode-*.AppImage  # App 版本文件名含主版本
 
 13. **OAuth 老化被 WAF 静默拦截 → App coding plan 整体失联（CLI 正常）**（2026-10-12 定谳）：App 侧 `entitled:false / availability:unknown` + 日志刷 `project_token_request_failed` / `coding_plan_system_busy`，但 API-key 直连模型全通。决定性判别（凭据解密 + getCustomerInfo 探针）与重登修复（`zcode login bigmodel --no-browser` 无超时常驻）详见 `references/zcode-off-peak-diagnosis.md` §OAuth 老化。要点：credentials 无 refresh_token 时不自动续期，~2 个月老 token 会被服务端按「异常活动」拦号；App 不热加载凭据，重登后须重启。
 
-14. **点名模型 ≠ config 字段对上就完事：生产批发车前双确认模型身份** — config `model` 字段只证明 CLI 请求面，服务端实际路由以实测自报为准：`zcode -p "用一句话报出你当前的模型名" --json` 看 response 文本（实报形如 `account:bigmodel-individual-coding-plan/GLM-5.4`，~6s 成本）。Kai 点名「要确认用的模型是 X」是 dispatch 前置硬门：config 读取 + 自报探针双证一致才发车——`只回复:ZC_OK` 冒烟只证通道健康，不证模型身份，别拿它顶替。⚠️ 探针解析坑（1202 实证）：`--json` 是多行 pretty JSON，`| tail -1` 只拿到尾行 `}` 必解析失败——全量落文件再解析。同日实证：config=bigmodel/glm-5.3-flash + 自报=GLM-5.3-Flash 双证一致发车全批正确。会话中途 Kai 令「继续用 zcode 老司机，确保切好模型 X」= 同一双证门照跑（config 字段已对也要跑自报探针，两证独立）。
+14. **点名模型 ≠ config 字段对上就完事：生产批发车前双确认模型身份** — config `model` 字段只证明 CLI 请求面，服务端实际路由以实测自报为准：`zcode -p "用一句话报出你当前的模型名" --json` 看 response 文本（实报形如 `account:bigmodel-individual-coding-plan/GLM-5.4`，~6s 成本）。Kai 点名「要确认用的模型是 X」是 dispatch 前置硬门：config 读取 + 自报探针双证一致才发车——`只回复:ZC_OK` 冒烟只证通道健康，不证模型身份，别拿它顶替。⚠️ 探针解析坑（1202 实证）：`--json` 是多行 pretty JSON，`| tail -1` 只拿到尾行 `}` 必解析失败——全量落文件再解析。同日实证：config=bigmodel/glm-5.3-flash + 自报=GLM-5.3-Flash 双证一致发车全批正确。会话中途 Kai 令「继续用 zcode 老司机，确保切好模型 X」= 同一双证门照跑（config 字段已对也要跑自报探针，两证独立）。**双证不一致时 config 无胜算，现实以自报为准**：服务端可能已把旧模型名静默映射到新模型（1210 实录 config=flash 自报=GLM-5.4）——处置=config 显式改成自报核实到的现实模型再发车。⛔ 1220 令例外：自报为 **GLM-5.4** 一律停派报 Kai，不得按本条把 config 切向 glm-5.4（全机禁用）。
 
 15. **headless 批撞 bigmodel 429 限流（配额窗拒）** — `-p` 批 EXIT=1、run.json 尾部错误对象带 `responseStatus: 429`、目标工件零落盘 = coding plan 配额窗拒（晚间高发，非 prompt/工单病；429 在客户端重试耗尽后才退出，单轮可跑数分钟才报）。识别后禁手等禁降级：挂退避接力器循环重发（~180s 间隔、上限 ~40 轮），SUCCESS 判定 = rc=0 **且工件断言命中**（rc=0 零工件 = 空转轮，继续退避）；秒拒轮 <1min 退回，单轮跑满 ~10min = 窗已开、车在干活（守卫心跳期不误判卡死）。现成脚本 `scripts/zcode_429_guard.sh`（调用方先 cd 仓库根，参数化工单/log/工件断言）。
 
 16. **守卫壳被 gateway 重启杀 ≠ 司机活白干**（1202 zc6 批实证）— zcode_429_guard.sh 后台进程遇 Hermes gateway 重启/会话回收会 GUARD_EXIT=143(killed)，但司机 zcode 子进程可能已完成并落盘工件。恢复序：先盘点工件（work.log 尾部/目标文件内容断言），司机已 PASS 则只做 operator 独立复核，禁盲目重发车——work.log 会记「接手先查 log 确认已完成」，重复派发产生复验噪声轮。
 
-17. **60-publish-review.sh 大媒体 VPS 自种截断病**（1202 v4.1 批定谳，zc6 修复）— `curl -m 300` 硬超时把 ≥50MB 种媒体截断在半途（58MB 只到 53MB）+ `SKIP(已有)` 只查 `-s` 非空不查大小 → 半截文件被误 SKIP 永远缺，③字节对账 ✗ 验收禁交付。修复四条款：`-C - --retry 3` 断点续传 + `--speed-time 30 --speed-limit 10240` 涓流判活替硬超时 + SKIP 改字节级(==)判 + 种后 stat 自证三轮重试 SEED_FAIL=1。修后真发车复跑 full_v41.mp4 58366891B 跨端 size+md5 双证一致（fff3376a48…）、页面 VPS 200。工装路径 /home/kai/derp-deploy/（非 git 仓，改动留 .bak-日期）。
+17. **60-publish-review.sh 大媒体 VPS 自种截断病**（1202 v4.1 批定谳，zc6 修复）— `curl -m 300` 硬超时把 ≥50MB 种媒体截断在半途（58MB 只到 53MB）+ `SKIP(已有)` 只查 `-s` 非空不查大小 → 半截文件被误 SKIP 永远缺，③字节对账 ✗ 验收禁交付。修复四条款：`-C - --retry 3` 断点续传 + `--speed-time 30 --speed-limit 10240` 涓流判活替硬超时 + SKIP 改字节级(==)判 + 种后 stat 自证三轮重试 SEED_FAIL=1。修后真发车复跑：full_v41.mp4 58366891B 跨端 size+md5 双证一致（fff3376a48…）、页面 VPS 200。工装路径 /home/kai/derp-deploy/（非 git 仓，改动留 .bak-日期）。⚠️ 跨端对账以交付页 HTML 实际引用的文件名为准——factory 的 faststart 重封装会改件名（本地母带 fe_full_v41.mp4 → 镜像实存 full_v41.mp4），拿本地母带名直查镜像会误判「文件缺失」；先 grep 页引用名再对账。续传红利：截断件下次跑发布器会被 `-C -` 自动补齐而非误 SKIP——「镜像偏小/缺失」先重跑发布器复验再开诊断，禁上来就查根因。
+
+18. **停批/杀车的孤儿清理序** — 杀守卫壳（zcode_429_guard.sh）≠ 杀司机：kill 守卫后 zcode 子进程仍在飞继续烧配额，必须 `ps aux | grep '[z]code'` 点名 PID 逐个 kill。禁 `pkill -f "<工单关键词>"` 宽 pattern 清理——pattern 会匹配执行命令自身的 shell 链，SIGTERM 自杀带走整条命令（含后续清场步骤）。弃跑批的清场纪律：工作日志改名归档（`_v1_<原因>.log`）非删除，工件目录整删前先确认无 PASS 工件（防误删可收货遗产）。
 
 ## 动态工作流（/workflow · dwf）
 
