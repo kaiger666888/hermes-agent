@@ -15,6 +15,8 @@ metadata:
 
 **触发词：codex老司机, codex驱动, codex跑**
 
+**调度判别律（1222 Kai 纠正）**：调度只看触发词，不任务文本里的模型字样——Kai 说「codex老司机」一律走本 skill 默认通道（codex_driver.sh + glm-5.3-flash），即使工单正文出现「gpt-6.3-astra」等模型字样（那通常是调研主题/引用对象，不是调度指令）；只有 Kai 明说「codexastra」/「astra发车」才切 codexastra_driver.sh（gpt-6.3-astra）。首犯实录：1222 调研批把原话「调研一下 gpt 6.3 astra有哪些风格」误读成用 astra 棒执行，三棒白烧后被 Kai 叫停纠正。
+
 **When to Use**：**前端任务默认派 codex 老司机（1212 Kai 令）**——凡前端/页面/HTML/CSS/JS 交互类开发与排障，无需 Kai 点名即派本司机（operator 做工单+验收），实证：tweb 深链 RCA 两连捷（行号链完整+主动纠工单绝对化说法+修复方案 APPROVE 评审）。其余触发：Kai 点名「codex老司机」跑开发任务；或需要 Responses 协议生态工具链、轻量单文件改动、与 glm/zcode 老司机并行分兵时。复杂 GSD 工作流归 glm老司机，智谱原生生态归 zcode老司机。
 
 OpenAI Codex CLI（本机 0.177.4，nvm node v24.13.0）由 glm-5.3-flash 驱动，走智谱 **原生 Responses 协议**端点 `open.bigmodel.cn/api/v1`——无需 Responses→Chat 转换代理。2026-12-02 端到端定谳（探针 200 + codex exec agent 循环 + 守卫启动器 E2E DRIVER_EXIT_0）。
