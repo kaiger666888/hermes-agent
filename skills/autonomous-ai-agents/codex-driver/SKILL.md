@@ -120,7 +120,7 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 
 ## 非默认 profile 派生守卫标准配方
 
-**final/astra 档免派生**：已有正式守卫 `~/.hermes/scripts/codex_astra_driver.sh`（`--profile final` + 沙箱/审批双覆写固化；**1223v2 起第 4 参直接接 effort**：`codex_astra_driver.sh <prompt> <log> [workdir] [high|xhigh|max|persistent]` → `-c model_reasoning_effort` 显式覆写，缺省=profile 静态档 xhigh，非法档名 exit 90）——**persistent/high/max 等档位不再需要 sed 派生，直接传参**；下方 sed 配方仅适用于全新 profile/特殊覆写场景。v2 病灶史：v1 不接 effort，fleet.yaml 声明的 astra_high/max/persistent 三档实际全跑 profile 静态 xhigh、persistent 从未接线（Kai 1223 质询引出）；派发真档确认仍以会话头 `reasoning effort:` 行为准。
+**final/astra 档免派生**：已有正式守卫 `~/.hermes/scripts/codex_astra_driver.sh`（`--profile final` + 沙箱/审批双覆写固化；**1223v2 起第 4 参直接接 effort**：`codex_astra_driver.sh <prompt> <log> [workdir] [high|xhigh|max|persistent]` → `-c model_reasoning_effort` 显式覆写，缺省=profile 静态档 xhigh，非法档名 exit 90）——**persistent/high/max 等档位不再需要 sed 派生，直接传参**；下方 sed 配方仅适用于全新 profile/特殊覆写场景。**persistent 传参口径**：fleet.yaml 中 persistent 档只有 `mode: persistent`、无 `effort` 字段（持续模式不可指定强度，界面强度列显「—」），派单第 4 参由 mode 派生传 `persistent` 槽值，收车核会话头 effort 行。v2 病灶史：v1 不接 effort，fleet.yaml 声明的 astra_high/max/persistent 三档实际全跑 profile 静态 xhigh、persistent 从未接线（Kai 1223 质询引出）；派发真档确认仍以会话头 `reasoning effort:` 行为准。
 
 任何非默认 profile（light/未来档位）发车前过两道前置门，profile 文件一律不改（改档位走拷贝新 profile 文件）：
 
