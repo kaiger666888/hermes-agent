@@ -21,7 +21,7 @@ metadata:
 
 OpenAI Codex CLI（本机 0.177.4，nvm node v24.13.0）由 glm-5.3-flash 驱动，走智谱 **原生 Responses 协议**端点 `open.bigmodel.cn/api/v1`——无需 Responses→Chat 转换代理。2026-12-02 端到端定谳（探针 200 + codex exec agent 循环 + 守卫启动器 E2E DRIVER_EXIT_0）。
 
-**研究型工单增补（视觉材料判读材料化前置律）**：codex 棒纯文本读不了图——涉及视频/图像材料的分析工单，operator 先用 vision_analyze 把关键媒体判读成 md 材料落盘进 workdir（构成占比/色彩签名/叙事弧/包装形态逐项），工单引用 md 相对路径并写明「VL 判读直接采信、分歧要写明理由」；禁把图片路径丢给司机或要求司机自行「看视频」。判读先行还省一轮司机重复勘察配额。
+**研究型工单增补（视觉材料判读材料化前置律）**：codex 棒纯文本读不了图——涉及视频/图像材料的分析工单，operator 先用 vision_analyze 把关键媒体判读成 md 材料落盘进 workdir（构成占比/色彩签名/叙事弧/包装形态逐项），工单引用 md 相对路径并写明「VL 判读直接采信、分歧要写明理由」；禁把图片路径丢给司机或要求司机自行「看视频」。判读先行还省一轮司机重复勘察配额。死结签名与处置：工单若要求司机自行抽帧看图，司机调 view_image 即报 `view_image is not allowed because you do not support image inputs`，工单死锁无法继续——发现该签名立即砍掉该腿（守卫 86 退场属预期收车，勿重派勿换工单重试），视觉判读改由 operator 自跑（ffmpeg select+tile 拼 contact sheet → vision_analyze 逐件判读），源码考古类腿照常派司机，双证交叉对拍后合并汇报。另：codex exec 在非 git 仓目录直接拒跑（Not inside a trusted directory），非仓 workdir 工单必须带 `--skip-git-repo-check`（守卫器已内置）。
 
 ## 三老司机对比
 
@@ -41,6 +41,7 @@ OpenAI Codex CLI（本机 0.177.4，nvm node v24.13.0）由 glm-5.3-flash 驱动
 2. `~/.codex/models.json` — 模型目录。**glm-5.3-flash slug 必须在此声明**，官方默认目录只有 glm-5.4/glm-5-turbo。`model_catalog_json` 字段指路。
 3. `~/.hermes/scripts/codex_driver.sh` — 守卫启动器，用法对称 glm_driver.sh：`codex_driver.sh <prompt_file> <log_file> [workdir]`，退出码 0=成功 / 86=上游拒绝(日志特征 grep 改判) / 91=codex 非零 / 90=环境错。内置 PATH 守卫（codex 不在默认 PATH）。版本化拷贝在本地 `scripts/codex_driver.sh`，改动须双向同步。守卫不解析任何 flag——额外参数（如 `--classify-only`）一律被当成 prompt_file 路径吃掉 → PROMPT_FILE_MISSING 假红；模式预判冒烟只有 codexastra_driver.sh 支持，glm 守卫工单直接在正文首行写 `# [工单] 模式: X` 作模式信号。
 4. `~/.hermes/scripts/codex_astra_driver.sh` — astra 终审档正式守卫（`--profile final` + 沙箱/审批双覆写已固化在脚本内），签名与 codex_driver.sh 同（`<prompt> <log> [workdir]`）。守卫生命周期律：临时 sed 派生件经真批次验证后即升正式脚本（禁长期依赖 /tmp 派生件——重建会话即蒸发且无版本化拷贝）。
+5. `~/.codex/AGENTS.md` 全模型共享——所有 codex profile（glm/final/cto/expert/light/kimi）共读，禁放任何模型专属条款。模型专属层=`AGENTS.<model>.md`（AGENTS.glm.md / AGENTS.astra.md / AGENTS.kimi.md 已建）；全局文件只放通用硬规则+分层指针，冲突以模型专属层为准。坑：全局文件曾全篇为 glm 视觉规则且引用死路径（~/.Codex/skills/… 实际在 ~/.claude/skills/vision/vision.py）——指令文件对 astra 档同样生效，读着别家规则照样注入上下文；指令文件里的工具路径每次编辑前核存活（目录迁移/退役后旧引用必失败）。改全局 AGENTS.md 是受保护写入（write_file 需用户当场批准，审批超时=未同意，禁绕 terminal/脚本改）；编辑前先 cp 备份。新模型入队时同步建其专属文件（内容=官方行为指导+本机能力实测+权限边界/指令优先级链）。
 
 > **⚠️ 双拷贝同步义务**：本 skill 属 bundled 类别——runtime（`~/.hermes/skills/autonomous-ai-agents/codex-driver/`）与真源仓（`/data/workspace/hermes-agent/skills/autonomous-ai-agents/codex-driver/`）是两份独立文件。改任一侧后必须 cp 回另一侧 + 仓侧 commit+push（remote `fork`，分支 `main`），防漂移（对称 zcode-driver 同款条款）。
 
@@ -65,7 +66,7 @@ EOF
 # 3. 完成通知后：tail log 看 DRIVER_EXIT_N + 最终回复 + tokens used；git diff / 工件断言验收
 ```
 
-长 prompt 写文件（驱动器固定发 `Read <prompt_file> and execute`，flash 自己会 cat）。**外部需求源（Notion 页/网页/长文档）先物化进目标仓**（如 `docs/<topic>-spec-v1.md`），工单只写仓内相对路径——勿引用 /tmp 绝对路径：司机上下文里 /tmp 附件态存在且迁移后不可达，且仓内 SPEC 自带版本归属（1216 orchestrator P0 批实证）。多棒链式接力用**工件存在性**闸门（对称 zcode-driver：判工件在位不判 EXIT，rc=0 零工件=空转棒）；闸门每轮**顶置**——发车前先验，rc≠0 后也复验（429 断流棒可能已落盘工件，盲发下一轮会覆写好稿）。断流/中断棒后**续作工单只含缺口交付物**：先盘点上一棒已落地并验收的工件，工单写明「续作，X 已完成验收，只做 Y」——整单重发会把已完成交付物的成本再烧一遍。
+长 prompt 写文件（驱动器固定发 `Read <prompt_file> and execute`，flash 自己会 cat）。**外部需求源（Notion 页/网页/长文档）先物化进目标仓**（如 `docs/<topic>-spec-v1.md`），工单只写仓内相对路径——勿引用 /tmp 绝对路径：司机上下文里 /tmp 附件态存在且迁移后不可达，且仓内 SPEC 自带版本归属（1216 orchestrator P0 批实证）。多棒链式接力用**工件存在性**闸门（对称 zcode-driver：判工件在位不判 EXIT，rc=0 零工件=空转棒）；闸门每轮**顶置**——发车前先验，rc≠0 后也复验（429 断流棒可能已落盘工件，盲发下一轮会覆写好稿）。**上游编排→制作接力棒的棒间验收**：制作棒工单把上游编排件声明为唯一视觉真源+禁改上游目录；operator 棒间放行前抽验机读件（JSON 可解析 + token 引用零孤儿 + 关键算术如对比度比值独立复算）——编排棒自报全绿不作数，设计不可实现缺陷在棒间拦住比制作棒返工便宜一个量级。断流/中断棒后**续作工单只含缺口交付物**：先盘点上一棒已落地并验收的工件，工单写明「续作，X 已完成验收，只做 Y」——整单重发会把已完成交付物的成本再烧一遍。
 
 **只读调查/RCA 工单适配**：根因鉴定类派工在工单里写死「只读禁改码 + 引用必须 文件:行号 且出自 workdir 内快照 + 核不到写未验证」，并**把源码快照预置进 workdir**（上轮抓好的 tar/clone 解包放 workdir，司机零网络往返直接引证）；工单必须前置两块 operator 侧真值：①**已排除清单**（反代/缓存/日志/契约等已实测健康的层，逐条附实测值——防司机烧轮次重复调查已排除面）；②**症状实况边界**（真机能复现什么/headless 能复现什么各写明，headless 复现不了登录态行为时直接写「不能复现真机失败」防司机拿 headless 绿当修复证据）。交付物固定单文件 REPORT.md，收车=工件闸。**研究型工单骨架**（调研/审查/配置研究类，不改码）：工单=五问逐条作答+方法要求（每结论挂证据引用/判定给判据/推断项显式标 UNVERIFIED）+输入材料清单+交付唯一件 REPORT.md 尾行 `RESULT: RESEARCH DONE/FAIL`；workdir 给非仓目录（如 /tmp/<topic>_research），禁改仓内文件条款写死；persistent 模式下单棒可达 300-500K tokens，收车验收=分节审读（先 grep 标题骨架再读核心节，禁全文直灌上下文）+证据索引抽查。
 
@@ -78,6 +79,7 @@ EOF
 3. `glm.config.toml` 改 `model`
 4. E2E 冒烟：`codex --profile glm exec --skip-git-repo-check "只回复CX_OK"`，EXIT=0 且回复正常
 5. 同步本 SKILL.md（对比表 + 模型行 + 切换历史）
+6. 模型专属指令文件随动：入队/切换模型时建或核 `~/.codex/AGENTS.<model>.md`（官方指导+能力实测+权限边界），并确认全局 AGENTS.md 保持零模型专属条款
 
 > 模型身份双确认律（对称 zcode-driver Pitfall 14）：`只回复CX_OK` 只证通道不证身份——**flash 自报模型名不可信**（会答 GPT-5，自我认知噪声）；身份判定以 codex 会话头 `model:` 行为准（`model: glm-5.3-flash` = 走对），自报仅作弱信号。
 
@@ -118,7 +120,7 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
 
 ## 非默认 profile 派生守卫标准配方
 
-**final/astra 档免派生**：已有正式守卫 `~/.hermes/scripts/codex_astra_driver.sh`（`--profile final` + 沙箱/审批双覆写固化），直接调用；非默认档位类（persistent 等）在同一脚本上再 sed 派生档位覆写，配方见下；本节 sed 配方同样适用于其余临时/新档位。
+**final/astra 档免派生**：已有正式守卫 `~/.hermes/scripts/codex_astra_driver.sh`（`--profile final` + 沙箱/审批双覆写固化；**1223v2 起第 4 参直接接 effort**：`codex_astra_driver.sh <prompt> <log> [workdir] [high|xhigh|max|persistent]` → `-c model_reasoning_effort` 显式覆写，缺省=profile 静态档 xhigh，非法档名 exit 90）——**persistent/high/max 等档位不再需要 sed 派生，直接传参**；下方 sed 配方仅适用于全新 profile/特殊覆写场景。v2 病灶史：v1 不接 effort，fleet.yaml 声明的 astra_high/max/persistent 三档实际全跑 profile 静态 xhigh、persistent 从未接线（Kai 1223 质询引出）；派发真档确认仍以会话头 `reasoning effort:` 行为准。
 
 任何非默认 profile（light/未来档位）发车前过两道前置门，profile 文件一律不改（改档位走拷贝新 profile 文件）：
 
@@ -129,7 +131,9 @@ systemctl --user is-active app-chatgpt                    # 查活；xdotool sea
    `sed -e 's/--profile glm/--profile <p>/' -e 's|codex --profile <p> exec|codex --profile <p> exec -c "sandbox_mode=\\"danger-full-access\\"" -c "approval_policy=\\"never\\""|' ~/.hermes/scripts/codex_driver.sh > /tmp/<batch>_driver.sh`
    产出必 `grep -n 'codex --profile'` 核对双覆写落在 exec 与 --skip-git-repo-check 之间；readiness 用 `pgrep -af 'codex --profile <p>'` 看 argv 双覆写在位；收车核会话头四字段（model/provider/approval/sandbox）。
 
-**astra persistent 档实测配方（1216 定谳）**：在 codex_astra_driver.sh 上一条 sed 再派生档位覆写——`sed -e 's|codex --profile final exec|codex --profile final exec -c "model_reasoning_effort=\\"persistent\\""|' … > /tmp/<batch>_persist_driver.sh`；persistent（持续模式，24h 预算，档位枚举含 low/medium/high/xhigh/max/ultra/persistent）与 max 均**不落 profile 文件**，一律 -c 覆写。发车前通道冒烟必带同款 `-c 'model_reasoning_effort="persistent"'` 才验得到真档位（不带覆写的冒烟验的是 profile 里写的 xhigh）。该派生件经真批次验证已升正式脚本：本 skill `scripts/codex_astra_persist_driver.sh`（三拷贝纪律同 codex_driver.sh；安装=cp 至 `~/.hermes/scripts/` + chmod +x）。新 persistent 批直接调用正式守卫，禁从 /tmp 派生件起步。
+**astra 行为画像（官方 2026-09-11 指导，已固化 ~/.codex/AGENTS.astra.md 随档自动生效）**：指令遵循强、对上下文指令敏感、偏谨慎——第一版做完即停等审。astra 档工单必带完成定义（验收标准逐条）+显式授权「推进到全部达标为止」；skill/守卫条款挡路时令其引用原文后按用户意图继续（用户指令>skill 指南）。
+
+**astra persistent 档实测配方（1216 定谳；1223v2 起 sed 派生已废——直接传第 4 参 persistent 即可，下述留档）**：在 codex_astra_driver.sh 上一条 sed 再派生档位覆写——`sed -e 's|codex --profile final exec|codex --profile final exec -c "model_reasoning_effort=\\"persistent\\""|' … > /tmp/<batch>_persist_driver.sh`；persistent（持续模式，24h 预算，档位枚举含 low/medium/high/xhigh/max/ultra/persistent）与 max 均**不落 profile 文件**，一律 -c 覆写。发车前通道冒烟必带同款 `-c 'model_reasoning_effort="persistent"'` 才验得到真档位（不带覆写的冒烟验的是 profile 里写的 xhigh）。该派生件经真批次验证已升正式脚本：本 skill `scripts/codex_astra_persist_driver.sh`（三拷贝纪律同 codex_driver.sh；安装=cp 至 `~/.hermes/scripts/` + chmod +x）。新 persistent 批直接调用正式守卫，禁从 /tmp 派生件起步。
 
 **守卫本体/派生改判逻辑改动必须离线自测（PATH 前置伪造 codex 桩，零配额）三态**：rc=0+日志含 429 文本→断言 0；rc=0 干净→0；rc=1+429→86。假 86 回归只有这组桩测试能抓，改完 grep 逻辑必跑。
 
@@ -142,7 +146,9 @@ codex 可直接驱动 Kimi 系模型——`api.kimi.com/coding/v1` 原生说 Ope
 3. **profile** `~/.codex/kimi.config.toml`：`model_provider="KIMI"` + `model="k3.2-flash"` + effort/沙箱/审批显式钉死（对称 glm profile，缺 effort 即继承顶层挂死）。
 4. **守卫** `~/.hermes/scripts/codex_kimi_driver.sh`：codex_driver.sh 标准 sed 派生（仅换 `--profile kimi`；沙箱/审批已在 profile 内无需 -c 覆写），签名不变。E2E 门=守卫 DRIVER_EXIT_0 + 会话头 `model: k3.2-flash / provider: KIMI`（身份双确认律照用，自报名仅弱信号）。
 
-配套纪律：①新模型可用性真值=服务端 `GET https://api.kimi.com/coding/v1/models`（Bearer）——CLI 本地模型池是缓存面，新品常先在服务端可调、CLI 池滞后；②接入 fleet 按命名律登记变体（`codex+KIMI:k3.2-flash@max` 形态），真源=orchestrator/fleet/fleet.yaml，改后 cp 字节镜像；③凭据手术（手动刷新/写回）前置门=`pgrep -af 'kimi.*-p'` 确认无在飞派工棒——rotation 是家族事件，开着的 kimi 交互 TUI 会持旧 refresh_token 下次使用需重登；④新端点刷新端点定位法：access_token 是 JWT，payload 内 `client_id` 明文可读，二进制 `strings` 扫 `/api/oauth/token` 类路径再向 auth 域名 POST form（grant_type=refresh_token）试探；刷新响应必含**新** refresh_token——落盘前先读全响应再覆盖，禁盲覆盖。
+配套纪律：①新模型可用性真值=服务端 `GET https://api.kimi.com/coding/v1/models`（Bearer）——CLI 本地模型池是缓存面，新品常先在服务端可调、CLI 池滞后；②接入 fleet 按命名律登记变体（`codex+KIMI:k3.2-flash@max` 形态），真源=orchestrator/fleet/fleet.yaml，改后 cp 字节镜像；③凭据手术（手动刷新/写回）前置门=`pgrep -af 'kimi.*-p'` 确认无在飞派工棒——rotation 是家族事件，开着的 kimi 交互 TUI 会持旧 refresh_token 下次使用需重登；④新端点刷新端点定位法：access_token 是 JWT，payload 内 `client_id` 明文可读，二进制 `strings` 扫 `/api/oauth/token` 类路径再向 auth 域名 POST form（grant_type=refresh_token）试探；刷新响应必含**新** refresh_token——落盘前先读全响应再覆盖，禁盲覆盖；⑤**shim 存活判定以端口探针为准，systemd unit 状态不可信**：`systemctl --user is-active kimi-codex-shim` 可能报 inactive 而 shim 进程实际在监听（单元态与进程态脱节），发车前判定 = `ss -tlnp | grep 8787` 端口在监听即可发车；unit inactive + 端口死才是真死，须重启 shim 再发车。⑥**AGENTS.kimi.md 适用面边界随档自动生效**：司机读模型专属指令后对越界工单会自申边界/长考盘算是否先读文件——派工前确认工单类属其适用面（讲解编排文本类），跨类工单换通道，禁硬塞让司机带病自裁。⑦**冒烟成本入账**：k3.2-flash 一句「只回复KX_OK」冒烟实测 ~200K tokens/约半分钟——通道冒烟必跑，但预算按此量级估；冒烟贵是通道特性非故障签名，禁因冒烟 token 大判定通道异常。
+
+**默认档令**：本通道默认模型=k3.2-flash（`kimi.config.toml` 顶层即默认，发车无需 -m；fleet variant `kimi_k32f_max`，别名「kimi」，配额走 Kimi 独立池、与 BigModel 四队错峰纪律无关可并行）。**Kai 拍板本通道为 kmm 批主编排 agent 现役通道**（k3.2-flash@max 跑全链编排棒；段渲染棒换道另按确认批条款）。首战战绩（同壳同工单双盲 PK，MG01 单段 461f 渲染）：k3.2-flash vs glm-5.3-flash 盲选 k3.2 胜；token 401K vs 700K、墙钟 17.7 vs 26.5min（零重试 vs 一次退避）、拍点 maxΔ 更紧。**跨厂商 token 账面对比只作量级结论**——分词器与系统提示注入量不同，精确数不可比；对比时报 token + 墙钟 + 重试数三元组。
 
 ## Pitfalls（12-02 定谳）
 
@@ -175,6 +181,8 @@ codex 可直接驱动 Kimi 系模型——`api.kimi.com/coding/v1` 原生说 Ope
 
 ## 切换历史
 
+- 1223v2：**codex_astra_driver.sh effort 接线**（Kai 质询「persistent 是不是没设配置项」引出）——v1 守卫不接 effort，fleet.yaml astra_high/max/persistent 三档实际全跑 profile 静态 xhigh；v2 第 4 参 → `-c model_reasoning_effort` 覆写（HOME 桩五态全绿：非法档 90/max/persistent/旧3参零覆写/high），三拷贝同步。派发链 `guard_override` 语义不变（人读指令）。
+- 1223：Kai 拍板本通道为 kmm 批主编排 agent 现役通道（kimi_k32f_max 首次全链编排棒役，发车配方与继承批定式 → orchestration/astra-solo-arm 增补⑱）；冒烟成本实测入册（一句 KX_OK ~200K tok）；AGENTS.kimi.md 适用面边界实测生效。
 - kimi 档接入：KIMI provider + 本地 oauth shim 驱 k3.2-flash（四件套与纪律见「Kimi 档接入」节，Pitfall 21=models.json 档位结构坑）；盲评双棒补跨池并行与中性臂名/对账账本律。
 - 1222b：Pitfall 18 补 glm 会话 resume 接力器配方（relay_resume.sh：钉模+ZAI+无代理+工件闸顶置，对称 astra 守卫但模型/provider/代理三处不同）；调度判别律已前置（触发词决定通道，工单正文模型字样≠调度依据）。
 - 1222：Pitfall 11 扩「同配额在飞棒普查」——冒烟绿真单秒拒 + 零工件=先 pgrep 在飞 codex 棒再判昼夜节律，配额账号级共享，接力器避让即可。
@@ -197,15 +205,6 @@ codex 可直接驱动 Kimi 系模型——`api.kimi.com/coding/v1` 原生说 Ope
 - 2026-12-15：astra/max 深调批——多模型路由重大修正（子代理继承父 provider，跨端点须独立进程）+ 四档质量保持调度表落地 model-routing.md；headless 沙箱覆写坑升格 Pitfall 13、模型枚举真值法升格 Pitfall 14。
 - 模型池拍板（1215 Kai 令）：GLM 位默认 `glm-5.3-flash + max`（glm.config.toml 已改 max，智谱 Responses 口实跑 FLASHMAX_OK 验证过）；**glm-5.3/glm-5.4 出池不用**；**gpt luna 系（gpt-6-luna/gpt-5.6-luna）出池**。账号通道主力=gpt-6.2-sol（日常）/gpt-6.3-astra（架构+终审，review_model 已从退役 gpt-5.5 换 astra）。GLM 档位律：任务提到「能用到glm的地方」即 flash+max，禁再落回 minimal。
 - 1215晚：codex 内部角色表落地（roles/ 三角色 + light/final profile + [agents] 注册块追加，read-only 探针双绿；禁改条款 diff 审过）——部署形态与现役池已固化进 `references/model-routing.md`。多交付物工单撞 429 断流时按续作棒模式拆单续派（见快速启动节）。
-
-## kimi 通道（codex-kimi，1222 322PK 批落地）
-
-- **架构**：kimi oauth access_token 15min 过期+refresh rotation，codex 静态 token 接不了 → 本地 shim `~/.hermes/scripts/kimi_codex_shim.py`（systemd user unit `kimi-codex-shim`，127.0.0.1:8787）每请求自动续期，flock 与 kimi CLI 共享凭据文件原子写回；shim 停=通道冻结。刷新端点=`https://auth.kimi.com/api/oauth/token`（grant_type=refresh_token，client_id 在 access_token JWT payload 里）。
-- **三件套**：主 config 追加 `[model_providers.KIMI]`（base_url=http://127.0.0.1:8787，wire_api=responses，experimental_bearer_token 任意占位）；`~/.codex/kimi.config.toml`（model=k3.2-flash，effort=max，approval/sandbox 显式钉死同 glm profile 纪律）；models.json 加 slug——**supported_reasoning_levels 必须 []**（填 low/high/max 字符串数组=ReasoningEffortPreset 解析崩，CLI 拒启）。
-- **守卫**：`codex_kimi_driver.sh`（codex_driver.sh sed 双行派生换 --profile kimi，同款守卫语义）。
-- **新模型别名先探服务端**：`curl https://api.kimi.com/coding/v1/models`（kimi CLI 本地模型池滞后于服务端，k3.2-flash 发布次日 CLI 池未刷但 API 已可直调；`-m` 指定报 not configured=本地池问题，直连 API 是绕道）。
-- **凭据手术红线**：手动 refresh 会 rotation 掉旧 refresh_token——先 `pgrep -af kimi` 普查在飞 CLI（交互 TUI 20h+ 长命属常态），写回须 flock+原子 replace；手术后被顶掉 refresh 的旧 TUI 下次使用需重登（派工 -p 棒不受影响）。
-- **首战战绩（322PK，MG01 M_model 461f 渲染同工单）**：k3.2-flash vs glm-5.3-flash 盲选 k3.2 胜（Kai pick=A）；token 401K vs 700K（-43%），墙钟 17.7 vs 26.5min（零重试 vs 一次 429 退避）；机器门（帧数/挂点/响度/拍点 maxΔ）双臂同绿。账本=mg01_opportunity_cost/verdict_pk322_blind_1222.json。
 
 ## 研发 loop 接力器与角色表（1215 落地）
 
