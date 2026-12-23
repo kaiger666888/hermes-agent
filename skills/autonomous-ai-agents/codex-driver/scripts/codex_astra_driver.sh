@@ -3,9 +3,9 @@
 #
 # 用法: codex_astra_driver.sh <prompt_file> <log_file> [workdir] [effort]
 #   effort ∈ {high|xhigh|max|persistent}，缺省=不覆写（沿用 profile 静态档 xhigh）
-#   语义区分（1223 修正）：high/xhigh/max=强度档；persistent=持续模式（不可指定强度）。
-#   fleet.yaml 中 mode=persistent 变体只有 mode 字段无 effort 字段——派单方传第 4 参
-#   时由 mode 派生槽值 persistent（传输层 CLI 枚举借用该槽，非把 persistent 当强度）。
+#   语义区分（1223 定谳）：强度（high/xhigh/max）与模式（单轮/persistent）正交共存
+#   ——持久会话仍按 effort 强度思考。fleet.yaml 派单读值序：mode=persistent 时
+#   第 4 参传 persistent 槽值（传输层枚举借用）；否则传 effort 强度。
 #   1223 病灶修复：v1 不接 effort——fleet.yaml 声明 astra_high/max/persistent 三档，
 #   实际全跑 final.config.toml 静态 xhigh；persistent 从未接线。v2 补第 4 参
 #   → -c model_reasoning_effort 显式覆写（形态=kais_cto_driver.sh 同款，
